@@ -60,7 +60,7 @@ def test_no_popup_and_recovery():
     assert attr('#english')=='ltr'
     assert attr('#code') is None
     status=page.evaluate('window.__getStatus()')
-    assert status['autoReconcileActive'] and status['version']=='1.6.3'
+    assert status['autoReconcileActive'] and status['version']=='2.0.0'
     assert status['messages']==0
     print('PASS initial rendering: On, no semantic wrappers, no popup')
 
@@ -80,8 +80,8 @@ def test_no_popup_and_recovery():
     assert status['reconcileRuns']>=1
     print('PASS self-recovery after missed update')
 
-    # Rebuild the actual documentElement; previous observer watches a disconnected root.
-    # No popup sync call: periodic reconciliation must rescan and reattach to current root.
+    # Apply custom font & size, then rebuild documentElement; reconcile must restore both!
+    page.evaluate("window.__message({type:'chatgpt-rtl-sync', enabled:true, font:'Vazirmatn', fontSize:18}, {}, () => {})")
     page.evaluate('''() => {
       const html=document.createElement('html');
       html.innerHTML='<head></head><body><main><div><p id="replaced">جایگزین جدید</p></div></main></body>';
@@ -90,16 +90,20 @@ def test_no_popup_and_recovery():
     page.wait_for_function("document.querySelector('#replaced')?.dataset.chatgptRtlDir === 'rtl'", timeout=6500)
     status=page.evaluate('window.__getStatus()')
     assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-active')") == 'true'
+    assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-font')") == 'custom'
+    assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-size')") == '18'
     assert page.locator('#chatgpt-rtl-support-style').count() == 1
     assert page.locator('#replaced').evaluate('(e)=>getComputedStyle(e).textAlign') == 'right'
     assert status['autoReconcileActive'] and status['mainMarked']>=1
     page.evaluate("document.querySelector('main').insertAdjacentHTML('beforeend','<p id=\"after-root\">ادامه گفتگو</p>')")
     page.wait_for_function("document.querySelector('#after-root')?.dataset.chatgptRtlDir === 'rtl'", timeout=5500)
-    print('PASS root-replacement reconnect, continued new messages')
+    print('PASS root-replacement reconnect, preserved font/size, continued new messages')
 
-    # OFF must cancel heartbeat and clean managed attributes.
+    # OFF must cancel heartbeat and clean ALL managed attributes and root properties.
     page.evaluate('window.__toggle(false)')
     assert attr('#replaced') is None
+    assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-font')") is None
+    assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-size')") is None
     assert not page.evaluate('window.__getStatus().autoReconcileActive')
     page.evaluate("document.querySelector('main').insertAdjacentHTML('beforeend','<p id=\"off\">متن در حالت خاموش</p>')")
     page.wait_for_timeout(3600)

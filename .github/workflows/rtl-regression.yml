@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   source-validation:
-    name: JavaScript and manifest
+    name: JavaScript, security and manifest
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,20 +24,29 @@ jobs:
       - name: Check extension JavaScript syntax
         run: |
           set -euo pipefail
-          for file in content.js popup.js background.js assets/script/addContent.js assets/script/removeContent.js diagnostics/live_dom_probe.js; do
+          for file in content.js popup.js background.js diagnostics/live_dom_probe.js; do
             node --check "$file"
           done
-      - name: Validate Manifest V3 structure
+      - name: Validate Manifest V3 structure and security policy
         run: |
           python3 - <<'PY'
           import json
           from pathlib import Path
+
           manifest = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
           assert manifest["manifest_version"] == 3
           assert manifest["action"]["default_popup"] == "popup.html"
           assert any("chatgpt.com" in match for entry in manifest["content_scripts"] for match in entry["matches"])
           assert "content.js" in [f for entry in manifest["content_scripts"] for f in entry["js"]]
-          print("Manifest: PASS", manifest["version"])
+          assert "tabs" not in manifest.get("permissions", []), "Use least-privilege activeTab instead of tabs"
+          assert "activeTab" in manifest.get("permissions", [])
+          csp = manifest.get("content_security_policy", {}).get("extension_pages", "")
+          assert "script-src 'self'" in csp and "object-src 'none'" in csp
+
+          popup_html = Path("popup.html").read_text(encoding="utf-8").lower()
+          assert "buy me a coffee" not in popup_html and "zaya.io" not in popup_html
+
+          print("Manifest & Security: PASS", manifest["version"])
           PY
 
   browser-regression:

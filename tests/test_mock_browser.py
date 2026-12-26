@@ -82,6 +82,7 @@ with sync_playwright() as p:
         <div class="markdown"><h2 id="title">عنوان فارسی</h2>
           <p id="rtl-old">Neuron 18 الان firing می‌کند یا نه؟</p>
           <p id="ltr-old">English-only paragraph</p>
+          <p id="ltr-with-rtl-code">Run <code>const greeting = "سلام";</code> in Node.</p>
           <pre id="code"><code>console.log('hi');</code></pre>
         </div>
       </article></main></body></html>''')
@@ -93,6 +94,10 @@ with sync_playwright() as p:
     def attr(sel): return page.locator(sel).get_attribute('data-chatgpt-rtl-dir')
     assert attr('#rtl-old') == 'rtl', attr('#rtl-old')
     assert attr('#ltr-old') == 'ltr', attr('#ltr-old')
+    assert attr('#ltr-with-rtl-code') == 'ltr', attr('#ltr-with-rtl-code')
+    # Reject unsafe CSS font injection attempts
+    page.evaluate("window.__messageListener({type: 'chatgpt-rtl-sync', enabled: true, font: 'Bad; } body { display:none }'}, null, () => {})")
+    assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-font')") == 'default'
     assert page.locator('#title').evaluate('(e) => getComputedStyle(e).textAlign') == 'right'
     assert page.locator('#code').evaluate('(e) => getComputedStyle(e).direction') == 'ltr'
     assert page.locator('#global-ui').evaluate('(e) => getComputedStyle(e).direction') == 'ltr'
@@ -140,12 +145,14 @@ with sync_playwright() as p:
     assert popup.locator('.button').get_attribute('data-enabled') == 'true'
     assert popup.evaluate('window.__storageSetCount') == 0
     assert popup.locator('#font-choice option').count() == 3
+    assert 'buy me a coffee' not in popup.content().lower()
+    assert 'zaya.io' not in popup.content().lower()
     popup.locator('.button').click()
     popup.wait_for_timeout(70)
     assert popup.locator('.button').get_attribute('aria-checked') == 'false'
     assert popup.locator('.button').get_attribute('data-enabled') == 'false'
     assert popup.evaluate('window.__storedButtonOn') is False
     assert popup.evaluate('window.__storageSetCount') == 1
-    print('POPUP: PASS (opening is read-only; toggle updates preference)')
+    print('POPUP: PASS (opening is read-only; toggle updates preference; no coffee link)')
     assert not page_errors, page_errors
     browser.close()

@@ -1,56 +1,51 @@
-# نگهداری فورک ChatGPT RTL Support — نسخه 1.6.3
+# راهنمای نگهداری و توسعه ChatGPT RTL Support — نسخه 2.0.0
 
-این سند مربوط به فورک [ehsanrs2/ChatGPT-RTL-Support](https://github.com/ehsanrs2/ChatGPT-RTL-Support) است؛ حقوق و مجوز MIT پروژه اصلی حفظ می‌شود.
+این سند راهنمای فنی نگهداری، تست و بررسی امنیتی مخزن رسمی [inforastegar/ChatGPT-RTL-Support](https://github.com/inforastegar/ChatGPT-RTL-Support) است.
 
-## تغییرات تأییدشده
+## تاریخچه اصلاحات کلیدی
 
-| نسخه | مسئله و اصلاح | شواهد |
+| نسخه | تغییر و بهبود | توضیح |
 | --- | --- | --- |
-| 1.6.1 | اصلاح حفظ حالت On/Off و ظاهر سوئیچ و اضافه شدن Content Script پویا | تست‌های شبیه‌سازی؛ نسخه در سایت زنده هنوز مشکل داشت |
-| 1.6.2 | پردازش بلوک‌های داخل main بدون وابستگی به message wrapper و کلاس markdown | گزارش Chrome: قبل از اصلاح messages=0، turns=0، mainMarked=0 با paragraphs=104 و headings=19؛ پس از اصلاح، ۱۵۹ عنصر RTL در main |
-| 1.6.3 | بازبینی خودکار و مستقل از popup، تکمیل MutationObserver با بازبینی دوره‌ای/بازگشت به تب | تست مستقیم مالک در Chrome: تمام مشکلات مشاهده‌شده رفع شدند |
-
-تأیید کاربر به همان مرورگر، تاریخ و سناریو محدود است؛ تغییرات آینده DOM سایت ممکن است به اصلاح مجدد نیاز داشته باشند.
-
-## نصب از سورس فورک
-
-1. دریافت سورس: `git clone https://github.com/ehsanrs2/ChatGPT-RTL-Support.git`.
-2. در `chrome://extensions` گزینه Developer mode را فعال کنید.
-3. Load unpacked را انتخاب کنید و پوشه اصلی شامل `manifest.json` را باز کنید.
-4. نسخه‌های قبلی RTL را غیرفعال کنید تا چند Content Script با یکدیگر تداخل نکنند.
-5. پس از تغییر فایل‌ها، اکستنشن و تب‌های ChatGPT را Reload کنید.
+| 1.6.1 | اصلاح حفظ حالت On/Off، انتخاب فونت سیستم و اندازه فونت | افزودن Content Script پویا و خواندن فونت‌های محلی از `fontSettings` |
+| 1.6.2 | پردازش بلوک‌های داخل `main` بدون وابستگی به wrapper پیام | پوشش کامل ساختار جدید DOM در ChatGPT |
+| 1.6.3 | بازبینی خودکار مستقل از پاپ‌آپ | بازیابی اتصال `MutationObserver` هنگام بازگشت به تب یا بازسازی ریشه DOM |
+| 2.0.0 | بازنویسی عملکردی، سخت‌سازی امنیتی و دیزاین سیستم روا | حذف مجوز `tabs` و جایگزینی با `activeTab`، افزودن CSP، اسکنر بدون Regex، حذف پردازش تکراری، توقف تایمر در تب‌های مخفی، حذف لینک Buy Me a Coffee و طراحی پاپ‌آپ بر اساس Rava CRM |
 
 ## معماری اجرایی
 
-- `content.js` وضعیت را از Chrome storage می‌خواند و On/Off مستقل از popup کار می‌کند.
-- بلوک‌های متنی داخل `main` و عنوان‌های سایدبار جداگانه شناسایی می‌شوند؛ کد و فرمول‌ها LTR باقی می‌مانند.
-- `MutationObserver` تغییرات سریع و استریم را مدیریت می‌کند؛ هنگام On بودن و قابل‌مشاهده بودن تب، بازبینی تکمیلی هر ۳ ثانیه انجام می‌شود.
-- هنگام بازگشت به تب و تغییر ناوبری/ریشه DOM نیز بازبینی و در صورت نیاز اتصال Observer بازیابی می‌شود.
-- در حالت Off، Observer و تایمر غیرفعال و علامت‌ها و استایل‌های افزونه پاک می‌شوند.
-- باز کردن popup برای پردازش پیام جدید لازم نیست.
+- `background.js`: در نصب اولیه مقادیر پیش‌فرض را در `chrome.storage.local` ثبت می‌کند و هنگام آپدیت مقادیر ذخیره‌شده را نرمال‌سازی می‌نماید؛ هیچ تب خارجی ناخواسته‌ای باز نمی‌کند.
+- `content.js`:
+  - وضعیت و تنظیمات را از `chrome.storage.local` می‌خواند و از طریق `chrome.storage.onChanged` همگام می‌ماند.
+  - تشخیص جهت با اسکن کد کاراکتر (`charCodeAt`) و نادیده‌گرفتن `code`/`math`/`.katex` انجام می‌شود.
+  - تغییرات استریم در مسیر سریع بلوک (Fast Path) و بدون اسکن مجدد کل صفحه پردازش می‌شوند.
+  - در حالت `visibilityState === 'hidden'` تایمر بازبینی متوقف می‌شود و با بازگشت به تب، بازبینی فوری اجرا می‌گردد.
+  - در حالت `Off` تمام استایل‌ها، صفت‌ها، متغیرهای CSS ریشه، Observer و شنونده‌ها به‌طور کامل پاکسازی می‌شوند.
+- `popup.html` / `popup.css` / `popup.js`:
+  - بر پایه توکن‌های طراحی سی‌آرام روا (`Vazirmatn` محلی، رنگ اصلی نارنجی `--p-500`/`--p-600`، خنثی‌های Slate، پشتیبانی Light/Dark و دوزبانه FA/EN).
 
-## مجوزها و حریم خصوصی
+## مجوزها و چک‌لیست امنیتی پیش از انتشار
 
-Manifest از مجوزهای Chrome شامل `storage`، `scripting`، `tabs` و host permissions برای دامنه‌های ChatGPT استفاده می‌کند. موتور RTL محتوای نمایشی را محلی برای تشخیص جهت می‌خواند؛ کد پردازش RTL اصلاح‌شده برای ارسال متن گفتگو به سرور نوشته نشده است. هنگام انتشار جدید باید permissionها و رفتار شبکه دوباره بررسی شوند. در کد اولیه، `background.js` در نصب یا آپدیت یک صفحه معرفی خارجی باز می‌کند.
+1. مجوزهای `manifest.json` باید به `storage`، `scripting`، `activeTab`، `fontSettings` و دامنه‌های `chatgpt.com` و `chat.openai.com` محدود بماند.
+2. وجود `content_security_policy` سخت‌گیرانه در `manifest.json` بررسی شود.
+3. نام فونت‌ها در `content.js` پیش از ثبت در متغیر CSS اعتبارسنجی و پاکسازی شوند.
+4. هیچ منبع CDN خارجی، اسکریپت راه دور یا لینک کوتاه‌شده‌ای در فایل‌های افزونه وجود نداشته باشد.
 
-## آزمون محلی
+## آزمون محلی و CI
 
 ```bash
-python -m pip install -r tests/requirements.txt
-python -m playwright install chromium
-python tests/test_mock_browser.py
-python tests/test_dom_probe_v162.py
-python tests/test_auto_reconcile.py
+for file in content.js popup.js background.js diagnostics/live_dom_probe.js; do
+  node --check "$file"
+done
+
+python3 -m pip install -r tests/requirements.txt
+python3 -m playwright install chromium
+python3 tests/test_mock_browser.py
+python3 tests/test_dom_probe_v162.py
+python3 tests/test_auto_reconcile.py
 ```
 
-تست‌ها به‌طور پیش‌فرض از Chromium سیستم در صورت موجود بودن و در غیر این صورت از Chromium مدیریت‌شده Playwright استفاده می‌کنند. با `CI=true` مرورگر مدیریت‌شده انتخاب می‌شود. متغیر `RTL_CHROMIUM_EXECUTABLE` امکان انتخاب مسیر سفارشی را فراهم می‌کند.
-
-Workflow در `.github/workflows/rtl-regression.yml` روی Push و Pull Request تست نحوی JavaScript، ساختار Manifest و سه تست Chromium را اجرا می‌کند.
-
-این‌ها آزمون‌های DOM شبیه‌سازی‌شده‌اند؛ به حساب کاربر یا سایت زنده ChatGPT متصل نمی‌شوند.
+Workflow در `.github/workflows/rtl-regression.yml` روی هر Push و Pull Request بررسی سینتکس جاوااسکریپت، ساختار و امنیت Manifest V3 و تمامی تست‌های رگرسیون Chromium را اجرا می‌کند.
 
 ## گزارش مشکل آینده
 
-در DevTools و پس از انتخاب پاراگراف مسئله‌دار، فایل `diagnostics/live_dom_probe.js` را اجرا کنید و فقط اطلاعات ساختاری و شمارنده‌ها را گزارش دهید. متن چت یا HTML خام را در GitHub Issues منتشر نکنید.
-
-مدارک قدیمی‌تر: `TESTING_FA.md`، `V162_TESTING_FA.md` و `V163_TESTING_FA.md`.
+در DevTools و پس از انتخاب پاراگراف مسئله‌دار، فایل `diagnostics/live_dom_probe.js` را اجرا کنید و فقط خروجی JSON ساختاری را در Issues گزارش دهید. متن خصوصی چت یا HTML خام را منتشر نکنید.

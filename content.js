@@ -1,18 +1,26 @@
-/* ChatGPT RTL Support — dynamic page script, independent of the popup. */
+/* ChatGPT RTL Support v2.0.0 — High-performance, local-only RTL engine. */
 (() => {
-  "use strict";
-  const INSTANCE_KEY = "__chatgptRtlSupportV163";
+  'use strict';
+
+  const INSTANCE_KEY = '__chatgptRtlSupportV2';
   if (globalThis[INSTANCE_KEY]) return;
   globalThis[INSTANCE_KEY] = true;
 
-  const STYLE_ID = "chatgpt-rtl-support-style";
-  const DIR_ATTR = "data-chatgpt-rtl-dir";
-  const ROOT_ATTR = "data-chatgpt-rtl-active";
-  const FONT_ATTR = "data-chatgpt-rtl-font";
+  const EXTENSION_VERSION = (() => {
+    try {
+      return chrome.runtime?.getManifest?.()?.version || '2.0.0';
+    } catch {
+      return '2.0.0';
+    }
+  })();
 
-  let selectedFont = "default";
-  let selectedSize = 0; // 0 preserves ChatGPT original size.
-  let sidebarDirection = "auto";
+  const STYLE_ID = 'chatgpt-rtl-support-style';
+  const DIR_ATTR = 'data-chatgpt-rtl-dir';
+  const ROOT_ATTR = 'data-chatgpt-rtl-active';
+  const FONT_ATTR = 'data-chatgpt-rtl-font';
+  const SIZE_ATTR = 'data-chatgpt-rtl-size';
+  const SIDEBAR_ATTR = 'data-chatgpt-sidebar-align';
+
   const SIDEBAR_TITLE = 'nav a[href*="/c/"], aside a[href*="/c/"]';
 
   const MESSAGE = [
@@ -21,47 +29,151 @@
     'article[data-turn-id]',
     '[data-testid="user-message"]'
   ].join(',');
+
   const BLOCKS = [
     '.markdown', '.prose', '.whitespace-pre-wrap',
     'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-    'li', 'blockquote', 'th', 'td', 'dt', 'dd',
+    'li', 'blockquote', 'th', 'td', 'dt', 'dd', 'figcaption',
     '[data-testid="user-message"]'
   ].join(',');
-  // Actual Chrome DOM probe (2026-10-20): no semantic message wrappers,
-  // but 104 paragraphs and 19 headings under main. Use block-level fallback.
+
   const FALLBACK_BLOCKS = [
     'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote',
     'dd', 'dt', 'figcaption', 'th', 'td', '.whitespace-pre-wrap'
   ].join(',');
+
+  const TECHNICAL_EXCLUSION = 'pre, code, math, .katex, .katex-display, .MathJax, svg, script, style';
+
   const EXCLUDED_CONTENT = [
     'nav', 'aside', 'header', 'footer', 'form', 'button',
     '[role="button"]', '[role="dialog"]', '[role="menu"]', '[role="tablist"]',
-    '[contenteditable]', 'textarea', 'input', 'pre', 'code',
-    'math', '.katex', '.katex-display', '.MathJax'
+    '[contenteditable]', 'textarea', 'input',
+    'pre', 'code', 'math', '.katex', '.katex-display', '.MathJax'
   ].join(',');
-  const COMPOSERS = '[contenteditable="true"][data-placeholder], .ProseMirror[contenteditable="true"], #prompt-textarea, textarea';
-  const RTL = /[\u0590-\u05ff\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/;
-  const LTR = /[A-Za-z]/;
+
+  const COMPOSERS = [
+    '[contenteditable="true"][data-placeholder]',
+    '.ProseMirror[contenteditable="true"]',
+    '#prompt-textarea',
+    'textarea'
+  ].join(',');
+
+  const IGNORED_TAGS = new Set([
+    'SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'HEAD',
+    'TITLE', 'TEMPLATE', 'CANVAS', 'VIDEO', 'AUDIO', 'IMG',
+    'SVG', 'PATH', 'G', 'CIRCLE', 'RECT', 'LINE', 'POLYGON', 'POLYLINE', 'USE', 'DEFS'
+  ]);
+
+  const RECONCILE_INTERVAL_MS = 3000;
+  const FLUSH_DEBOUNCE_MS = 45;
+  const MAX_SCAN_CHARS = 4096;
+
+  let selectedFont = 'default';
+  let selectedSize = 0; // 0 preserves ChatGPT original size.
+  let sidebarDirection = 'auto';
   let enabled = false;
+
   let observer = null;
   let observedRoot = null;
+  let reconcileActive = false;
   let reconcileTimer = null;
   let reconcileRuns = 0;
   let mutationBatches = 0;
-  const RECONCILE_INTERVAL_MS = 3000;
+
   let flushTimer = null;
+  let flushRaf = null;
   const pending = new Set();
 
+  /** Fast O(1)-best-case character-code direction detector (zero regex overhead). */
   function directionFor(text) {
-    return RTL.test(text) ? 'rtl' : (LTR.test(text) ? 'ltr' : null);
+    if (!text) return null;
+    const len = text.length < MAX_SCAN_CHARS ? text.length : MAX_SCAN_CHARS;
+    let hasLtr = false;
+    for (let i = 0; i < len; i++) {
+      const code = text.charCodeAt(i);
+      if (
+        (code >= 0x0590 && code <= 0x05FF) || // Hebrew
+        (code >= 0x0600 && code <= 0x06FF) || // Arabic / Persian
+        (code >= 0x0750 && code <= 0x077F) || // Arabic Supplement
+        (code >= 0x08A0 && code <= 0x08FF) || // Arabic Extended-A
+        (code >= 0xFB50 && code <= 0xFDFF) || // Arabic Presentation Forms-A
+        (code >= 0xFE70 && code <= 0xFEFF)    // Arabic Presentation Forms-B
+      ) {
+        return 'rtl';
+      }
+      if (!hasLtr && ((code >= 65 && code <= 90) || (code >= 97 && code <= 122))) {
+        hasLtr = true;
+      }
+    }
+    return hasLtr ? 'ltr' : null;
   }
 
-  function mark(el) {
-    if (!(el instanceof Element) || !el.isConnected || el.closest('pre, code, .katex, .katex-display')) return;
-    const dir = directionFor(el.textContent || '');
+  /** Extract direction-relevant text while ignoring inline code & math formulas. */
+  function extractReadableText(el) {
+    if (el.childElementCount === 0) return el.textContent || '';
+    if (!el.querySelector('code, pre, math, .katex, .MathJax')) {
+      return el.textContent || '';
+    }
+    let out = '';
+    const stack = [el];
+    while (stack.length > 0 && out.length < MAX_SCAN_CHARS) {
+      const current = stack.pop();
+      for (let i = current.childNodes.length - 1; i >= 0; i--) {
+        const child = current.childNodes[i];
+        if (child.nodeType === Node.TEXT_NODE) {
+          out += child.nodeValue || '';
+        } else if (child.nodeType === Node.ELEMENT_NODE) {
+          if (!child.matches(TECHNICAL_EXCLUSION)) {
+            stack.push(child);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  function isIgnoredNode(node) {
+    if (!(node instanceof Element)) return true;
+    if (node instanceof SVGElement) return true;
+    return IGNORED_TAGS.has(node.tagName);
+  }
+
+  /** Strict CSS font-family sanitization (prevents malformed/injected CSS values). */
+  function sanitizeFontName(value) {
+    if (typeof value !== 'string') return 'default';
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === 'default' || trimmed.length > 120) return 'default';
+    // Reject ASCII control characters and CSS syntax delimiters.
+    if (/[\u0000-\u001F\u007F;{}\\]/.test(trimmed)) return 'default';
+    return trimmed;
+  }
+
+  function normalizeSize(value) {
+    const number = Number(value);
+    return Number.isInteger(number) && number >= 12 && number <= 28 ? number : 0;
+  }
+
+  function normalizeSidebar(value) {
+    return value === 'rtl' || value === 'ltr' || value === 'auto' ? value : 'auto';
+  }
+
+  function mark(el, visited) {
+    if (!(el instanceof Element) || !el.isConnected) return;
+    if (visited) {
+      if (visited.has(el)) return;
+      visited.add(el);
+    }
+    if (el.closest(TECHNICAL_EXCLUSION)) return;
+    const isComposer = el.matches(COMPOSERS);
+    if (!isComposer && el.closest('button, [role="button"], [role="menu"]')) return;
+
+    const text = isComposer && 'value' in el && typeof el.value === 'string'
+      ? el.value
+      : extractReadableText(el);
+    const dir = directionFor(text);
     if (dir) {
       if (el.getAttribute(DIR_ATTR) !== dir) el.setAttribute(DIR_ATTR, dir);
-    } else {
+    } else if (el.hasAttribute(DIR_ATTR)) {
       el.removeAttribute(DIR_ATTR);
     }
   }
@@ -71,166 +183,344 @@
       Boolean(el.closest('main')) && !el.closest(EXCLUDED_CONTENT);
   }
 
-  function markMainBlock(el) {
-    if (isContentBlock(el) && el.matches(FALLBACK_BLOCKS)) mark(el);
-  }
-
-  function scanMain(node) {
-    if (!(node instanceof Element) || !node.isConnected) return;
-    // When a text node changes during streaming, scan its nearest block.
-    // In modern ChatGPT there may be NO message wrapper or .markdown at all.
-    if (node.closest('main')) {
-      markMainBlock(node.closest(FALLBACK_BLOCKS));
-      markMainBlock(node);
-      node.querySelectorAll(FALLBACK_BLOCKS).forEach(markMainBlock);
-    } else if (node.matches('main')) {
-      node.querySelectorAll(FALLBACK_BLOCKS).forEach(markMainBlock);
-    } else {
-      node.querySelectorAll('main').forEach(main =>
-        main.querySelectorAll(FALLBACK_BLOCKS).forEach(markMainBlock));
+  function markMainBlock(el, visited) {
+    if (el && isContentBlock(el) && el.matches(FALLBACK_BLOCKS)) {
+      mark(el, visited);
     }
   }
 
-  function processMessage(message) {
-    if (!message.isConnected) return;
-    // Mark the message itself as a fallback when ChatGPT changes its inner markup.
-    mark(message);
-    message.querySelectorAll(BLOCKS).forEach(mark);
+  function scanMain(node, visited) {
+    if (!(node instanceof Element) || !node.isConnected || isIgnoredNode(node)) return;
+    if (node.closest('main')) {
+      markMainBlock(node.closest(FALLBACK_BLOCKS), visited);
+      markMainBlock(node, visited);
+      if (node.childElementCount > 0) {
+        const blocks = node.querySelectorAll(FALLBACK_BLOCKS);
+        for (let i = 0; i < blocks.length; i++) markMainBlock(blocks[i], visited);
+      }
+    } else if (node.matches('main')) {
+      const blocks = node.querySelectorAll(FALLBACK_BLOCKS);
+      for (let i = 0; i < blocks.length; i++) markMainBlock(blocks[i], visited);
+    } else if (node.childElementCount > 0) {
+      const mains = node.querySelectorAll('main');
+      for (let m = 0; m < mains.length; m++) {
+        const blocks = mains[m].querySelectorAll(FALLBACK_BLOCKS);
+        for (let i = 0; i < blocks.length; i++) markMainBlock(blocks[i], visited);
+      }
+    }
   }
 
-  function processNode(node) {
-    if (!(node instanceof Element) || !node.isConnected) return;
+  function processMessage(message, visited) {
+    if (!(message instanceof Element) || !message.isConnected) return;
+    mark(message, visited);
+    if (message.childElementCount > 0) {
+      const blocks = message.querySelectorAll(BLOCKS);
+      for (let i = 0; i < blocks.length; i++) mark(blocks[i], visited);
+    }
+  }
+
+  function applySidebarDirection(link) {
+    if (!(link instanceof Element) || !link.isConnected) return;
+    if (!enabled || sidebarDirection === 'auto') {
+      if (link.hasAttribute(SIDEBAR_ATTR)) link.removeAttribute(SIDEBAR_ATTR);
+      return;
+    }
+    const direction = sidebarDirection === 'rtl' ? 'rtl' : 'ltr';
+    if (link.getAttribute(SIDEBAR_ATTR) !== direction) {
+      link.setAttribute(SIDEBAR_ATTR, direction);
+    }
+  }
+
+  function processNode(node, visited) {
+    if (!(node instanceof Element) || !node.isConnected || isIgnoredNode(node)) return;
+
+    // Fast path for streaming updates inside a single text block (avoids rescanning whole conversation).
+    const nearestBlock = node.closest(FALLBACK_BLOCKS);
+    if (nearestBlock && nearestBlock.closest('main') && !nearestBlock.closest(EXCLUDED_CONTENT)) {
+      mark(nearestBlock, visited);
+      if (node.childElementCount > 0) {
+        const nested = node.querySelectorAll(FALLBACK_BLOCKS);
+        for (let i = 0; i < nested.length; i++) markMainBlock(nested[i], visited);
+      }
+      return;
+    }
+
     const message = node.closest(MESSAGE);
     if (message) {
-      // Handle a streaming text change as well as newly appended markup.
-      processMessage(message);
+      processMessage(message, visited);
+      scanMain(message, visited);
     } else {
-      if (node.matches(MESSAGE)) processMessage(node);
-      node.querySelectorAll(MESSAGE).forEach(processMessage);
+      if (node.matches(MESSAGE)) processMessage(node, visited);
+      if (node.childElementCount > 0) {
+        const messages = node.querySelectorAll(MESSAGE);
+        for (let i = 0; i < messages.length; i++) processMessage(messages[i], visited);
+      }
+      scanMain(node, visited);
     }
-    scanMain(node);
-    if (node.matches(COMPOSERS)) mark(node);
-    node.querySelectorAll(COMPOSERS).forEach(mark);
+
+    if (node.matches(COMPOSERS)) mark(node, visited);
+    if (node.childElementCount > 0) {
+      const composers = node.querySelectorAll(COMPOSERS);
+      for (let i = 0; i < composers.length; i++) mark(composers[i], visited);
+    }
+
     if (node.matches(SIDEBAR_TITLE)) applySidebarDirection(node);
-    node.querySelectorAll(SIDEBAR_TITLE).forEach(applySidebarDirection);
+    if (node.childElementCount > 0) {
+      const links = node.querySelectorAll(SIDEBAR_TITLE);
+      for (let i = 0; i < links.length; i++) applySidebarDirection(links[i]);
+    }
   }
 
-  function flush() {
-    flushTimer = null;
-    if (!enabled) return;
-    const elements = Array.from(pending);
-    pending.clear();
-    // Avoid repeatedly processing a whole message for every changed child.
-    const messages = new Set();
-    for (const el of elements) {
+  /** Drop queued descendants when an ancestor is already queued. */
+  function prunePending(nodes) {
+    if (nodes.length <= 1) return nodes;
+    const set = new Set(nodes);
+    const roots = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
       if (!el.isConnected) continue;
-      const message = el.closest(MESSAGE);
-      if (message) messages.add(message);
-      else processNode(el);
+      let parent = el.parentElement;
+      let covered = false;
+      while (parent) {
+        if (set.has(parent)) {
+          covered = true;
+          break;
+        }
+        parent = parent.parentElement;
+      }
+      if (!covered) roots.push(el);
     }
-    messages.forEach(message => {
-      processMessage(message);
-      // A semantic wrapper may appear at any time. Do not let the optimized
-      // message route bypass the wrapperless main-block fallback.
-      scanMain(message);
-    });
+    return roots;
+  }
+
+  function flushNow() {
+    flushTimer = null;
+    flushRaf = null;
+    if (!enabled || pending.size === 0) {
+      pending.clear();
+      return;
+    }
+    const elements = prunePending(Array.from(pending));
+    pending.clear();
+    const visited = new Set();
+    for (let i = 0; i < elements.length; i++) {
+      processNode(elements[i], visited);
+    }
+  }
+
+  function scheduleFlush() {
+    if (flushTimer !== null || flushRaf !== null) return;
+    flushTimer = setTimeout(() => {
+      flushTimer = null;
+      if (!enabled) {
+        pending.clear();
+        return;
+      }
+      if (document.visibilityState === 'visible' && typeof requestAnimationFrame === 'function') {
+        flushRaf = requestAnimationFrame(flushNow);
+      } else {
+        flushNow();
+      }
+    }, FLUSH_DEBOUNCE_MS);
   }
 
   function enqueue(node) {
-    if (!enabled || !(node instanceof Element)) return;
+    if (!enabled || isIgnoredNode(node) || !node.isConnected) return;
     pending.add(node);
-    if (flushTimer === null) flushTimer = setTimeout(flush, 70);
+    scheduleFlush();
+  }
+
+  function syncRootAppearance() {
+    const root = document.documentElement;
+    if (!root) return;
+    if (enabled) {
+      if (root.getAttribute(ROOT_ATTR) !== 'true') root.setAttribute(ROOT_ATTR, 'true');
+      const fontMode = selectedFont === 'default' ? 'default' : 'custom';
+      if (root.getAttribute(FONT_ATTR) !== fontMode) root.setAttribute(FONT_ATTR, fontMode);
+      if (selectedFont === 'default') {
+        root.style.removeProperty('--chatgpt-rtl-selected-font');
+      } else {
+        const quoted = JSON.stringify(selectedFont);
+        if (root.style.getPropertyValue('--chatgpt-rtl-selected-font') !== quoted) {
+          root.style.setProperty('--chatgpt-rtl-selected-font', quoted);
+        }
+      }
+      const sizeStr = String(selectedSize);
+      if (root.getAttribute(SIZE_ATTR) !== sizeStr) root.setAttribute(SIZE_ATTR, sizeStr);
+      if (selectedSize) {
+        const px = `${selectedSize}px`;
+        if (root.style.getPropertyValue('--chatgpt-rtl-font-size') !== px) {
+          root.style.setProperty('--chatgpt-rtl-font-size', px);
+        }
+      } else {
+        root.style.removeProperty('--chatgpt-rtl-font-size');
+      }
+    } else {
+      root.removeAttribute(ROOT_ATTR);
+      root.removeAttribute(FONT_ATTR);
+      root.removeAttribute(SIZE_ATTR);
+      root.style.removeProperty('--chatgpt-rtl-selected-font');
+      root.style.removeProperty('--chatgpt-rtl-font-size');
+    }
   }
 
   function addStyles() {
-    let sheet = document.getElementById(STYLE_ID);
-    if (sheet) return;
-    if (!sheet) {
-      sheet = document.createElement('style');
-      sheet.id = STYLE_ID;
-    }
+    if (document.getElementById(STYLE_ID)) return;
+    const sheet = document.createElement('style');
     sheet.id = STYLE_ID;
     sheet.textContent = `
-      html[${ROOT_ATTR}="true"] [${DIR_ATTR}="rtl"] { direction: rtl !important; text-align: right !important; }
-      html[${ROOT_ATTR}="true"] [${DIR_ATTR}="ltr"] { direction: ltr !important; text-align: left !important; }
-      html[${ROOT_ATTR}="true"] :is([data-message-author-role], [data-testid^="conversation-turn"], article[data-turn-id]) :is(h1,h2,h3,h4,h5,h6)[${DIR_ATTR}="rtl"] { text-align: right !important; }
-      html[${ROOT_ATTR}="true"][${FONT_ATTR}="custom"] main [${DIR_ATTR}="rtl"]:not(pre):not(code):not(.katex):not(.MathJax) { font-family: var(--chatgpt-rtl-selected-font, inherit) !important; }
-      html[${ROOT_ATTR}="true"][data-chatgpt-rtl-size]:not([data-chatgpt-rtl-size="0"]) main [${DIR_ATTR}="rtl"]:is(p,li,blockquote,dd,dt,figcaption,th,td,.whitespace-pre-wrap,[data-testid="user-message"]) { font-size: var(--chatgpt-rtl-font-size) !important; }
-      /* Only align the sidebar title link; never alter typography, dimensions, or icons. */
-      html[${ROOT_ATTR}="true"] :is(nav, aside) a[href*="/c/"][data-chatgpt-sidebar-align="rtl"] { text-align: right !important; }
-      html[${ROOT_ATTR}="true"] :is(nav, aside) a[href*="/c/"][data-chatgpt-sidebar-align="ltr"] { text-align: left !important; }
+      html[${ROOT_ATTR}="true"] [${DIR_ATTR}="rtl"] {
+        direction: rtl !important;
+        text-align: right !important;
+      }
+      html[${ROOT_ATTR}="true"] [${DIR_ATTR}="ltr"] {
+        direction: ltr !important;
+        text-align: left !important;
+      }
+      html[${ROOT_ATTR}="true"] :is([data-message-author-role], [data-testid^="conversation-turn"], article[data-turn-id]) :is(h1,h2,h3,h4,h5,h6)[${DIR_ATTR}="rtl"] {
+        text-align: right !important;
+      }
+      html[${ROOT_ATTR}="true"] main :is(ul, ol):has(> li[${DIR_ATTR}="rtl"]) {
+        direction: rtl !important;
+        text-align: right !important;
+      }
+      html[${ROOT_ATTR}="true"] main blockquote[${DIR_ATTR}="rtl"] {
+        border-inline-start-width: 3px;
+        border-left-width: 0;
+        padding-inline-start: 1em;
+        padding-left: 0;
+      }
+      html[${ROOT_ATTR}="true"] main table:has([${DIR_ATTR}="rtl"]) {
+        direction: rtl;
+      }
+      html[${ROOT_ATTR}="true"] :is(${COMPOSERS})[${DIR_ATTR}="rtl"] {
+        direction: rtl !important;
+        text-align: right !important;
+        unicode-bidi: plaintext;
+      }
+      html[${ROOT_ATTR}="true"][${FONT_ATTR}="custom"] main [${DIR_ATTR}="rtl"]:not(pre):not(code):not(.katex):not(.MathJax):not(math) {
+        font-family: var(--chatgpt-rtl-selected-font, inherit), system-ui, sans-serif !important;
+      }
+      html[${ROOT_ATTR}="true"][${SIZE_ATTR}]:not([${SIZE_ATTR}="0"]) main [${DIR_ATTR}="rtl"]:is(p,li,blockquote,dd,dt,figcaption,th,td,.whitespace-pre-wrap,[data-testid="user-message"]) {
+        font-size: var(--chatgpt-rtl-font-size) !important;
+      }
+      /* Sidebar title alignment only; preserve native font, spacing, and icons. */
+      html[${ROOT_ATTR}="true"] :is(nav, aside) a[href*="/c/"][${SIDEBAR_ATTR}="rtl"] {
+        text-align: right !important;
+        direction: rtl !important;
+      }
+      html[${ROOT_ATTR}="true"] :is(nav, aside) a[href*="/c/"][${SIDEBAR_ATTR}="ltr"] {
+        text-align: left !important;
+        direction: ltr !important;
+      }
       html[${ROOT_ATTR}="true"] main pre,
-      html[${ROOT_ATTR}="true"] main pre * { direction: ltr !important; text-align: left !important; }
-      html[${ROOT_ATTR}="true"] main :is(code,.katex,.katex-display,.MathJax,math) { direction: ltr !important; unicode-bidi: isolate; }
+      html[${ROOT_ATTR}="true"] main pre code {
+        direction: ltr !important;
+        text-align: left !important;
+      }
+      html[${ROOT_ATTR}="true"] main :is(code, kbd, samp, .katex, .katex-display, .MathJax, math) {
+        direction: ltr !important;
+        unicode-bidi: isolate;
+      }
     `;
     (document.head || document.documentElement).appendChild(sheet);
   }
 
   function refreshAll() {
-    document.querySelectorAll(MESSAGE).forEach(processMessage);
-    document.querySelectorAll('main').forEach(scanMain);
-    document.querySelectorAll(COMPOSERS).forEach(mark);
-    document.querySelectorAll(SIDEBAR_TITLE).forEach(applySidebarDirection);
+    const visited = new Set();
+    const messages = document.querySelectorAll(MESSAGE);
+    for (let i = 0; i < messages.length; i++) processMessage(messages[i], visited);
 
+    const mains = document.querySelectorAll('main');
+    for (let i = 0; i < mains.length; i++) scanMain(mains[i], visited);
+
+    const composers = document.querySelectorAll(COMPOSERS);
+    for (let i = 0; i < composers.length; i++) mark(composers[i], visited);
+
+    const links = document.querySelectorAll(SIDEBAR_TITLE);
+    for (let i = 0; i < links.length; i++) applySidebarDirection(links[i]);
   }
 
   function startObserving() {
-    // If the app replaced the observed document root, restore observation.
     if (observer && observedRoot === document.documentElement && observedRoot.isConnected) return;
     observer?.disconnect();
     const root = document.documentElement;
     if (!root) return;
-    observer = new MutationObserver(records => {
+    observer = new MutationObserver((records) => {
       mutationBatches++;
-      for (const record of records) {
+      for (let i = 0; i < records.length; i++) {
+        const record = records[i];
         if (record.type === 'characterData') {
           enqueue(record.target.parentElement);
         } else {
-          if (record.target instanceof Element && record.target.closest('main')) enqueue(record.target);
-          for (const node of record.addedNodes) {
-            if (node instanceof Element) enqueue(node);
-            else if (node.nodeType === Node.TEXT_NODE) enqueue(node.parentElement);
+          const target = record.target;
+          if (target instanceof Element && !isIgnoredNode(target) && target.closest('main')) {
+            // If new child nodes were added directly to a text block, enqueue the block.
+            if (target.matches(FALLBACK_BLOCKS)) enqueue(target);
+          }
+          const added = record.addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            const node = added[j];
+            if (node.nodeType === Node.ELEMENT_NODE) {
+              enqueue(node);
+            } else if (node.nodeType === Node.TEXT_NODE) {
+              enqueue(node.parentElement);
+            }
           }
         }
       }
     });
-    observer.observe(root, {subtree: true, childList: true, characterData: true});
+    observer.observe(root, { subtree: true, childList: true, characterData: true });
     observedRoot = root;
+  }
+
+  function startHeartbeatTimer() {
+    if (reconcileTimer !== null || !reconcileActive || document.visibilityState === 'hidden') return;
+    reconcileTimer = window.setInterval(reconcile, RECONCILE_INTERVAL_MS);
+  }
+
+  function stopHeartbeatTimer() {
+    if (reconcileTimer !== null) {
+      window.clearInterval(reconcileTimer);
+      reconcileTimer = null;
+    }
   }
 
   function reconcile() {
     if (!enabled || document.visibilityState === 'hidden') return;
     startObserving();
-    if (document.documentElement.getAttribute(ROOT_ATTR) !== 'true') {
-      document.documentElement.setAttribute(ROOT_ATTR, 'true');
-    }
+    syncRootAppearance();
     addStyles();
     refreshAll();
     reconcileRuns++;
   }
 
   function onPageReturn() {
-    // popup used to call refreshAll through chatgpt-rtl-sync. Make that
-    // reconciliation automatic for navigation/focus and missed mutations.
     reconcile();
   }
 
   function onVisibilityChange() {
-    if (document.visibilityState === 'visible') reconcile();
+    if (document.visibilityState === 'visible') {
+      startHeartbeatTimer();
+      reconcile();
+    } else {
+      stopHeartbeatTimer();
+    }
   }
 
   function startAutoReconcile() {
-    if (reconcileTimer !== null) return;
+    if (reconcileActive) return;
+    reconcileActive = true;
     window.addEventListener('focus', onPageReturn);
     window.addEventListener('pageshow', onPageReturn);
     window.addEventListener('popstate', onPageReturn);
     document.addEventListener('visibilitychange', onVisibilityChange);
-    reconcileTimer = window.setInterval(reconcile, RECONCILE_INTERVAL_MS);
+    startHeartbeatTimer();
   }
 
   function stopAutoReconcile() {
-    if (reconcileTimer !== null) window.clearInterval(reconcileTimer);
-    reconcileTimer = null;
+    reconcileActive = false;
+    stopHeartbeatTimer();
     window.removeEventListener('focus', onPageReturn);
     window.removeEventListener('pageshow', onPageReturn);
     window.removeEventListener('popstate', onPageReturn);
@@ -243,46 +533,34 @@
   }
 
   function setFont(value) {
-    // Font names are supplied by Chrome fontSettings; CSS escaping via JSON string literal.
-    selectedFont = typeof value === 'string' && value.length <= 160 ? value : 'default';
-    const root = document.documentElement;
-    root.setAttribute(FONT_ATTR, selectedFont === 'default' ? 'default' : 'custom');
-    if (selectedFont === 'default') root.style.removeProperty('--chatgpt-rtl-selected-font');
-    else root.style.setProperty('--chatgpt-rtl-selected-font', JSON.stringify(selectedFont));
+    selectedFont = sanitizeFontName(value);
+    syncRootAppearance();
   }
 
   function setSize(value) {
-    const number = Number(value);
-    selectedSize = Number.isInteger(number) && number >= 12 && number <= 28 ? number : 0;
-    const root = document.documentElement;
-    root.setAttribute("data-chatgpt-rtl-size", String(selectedSize));
-    if (selectedSize) root.style.setProperty("--chatgpt-rtl-font-size", `${selectedSize}px`);
-    else root.style.removeProperty("--chatgpt-rtl-font-size");
-  }
-
-  function applySidebarDirection(link) {
-    if (!(link instanceof Element)) return;
-    if (!enabled || sidebarDirection === "auto") {
-      link.removeAttribute("data-chatgpt-sidebar-align");
-      return;
-    }
-    const direction = sidebarDirection === "rtl" ? "rtl" : "ltr";
-    link.setAttribute("data-chatgpt-sidebar-align", direction);
+    selectedSize = normalizeSize(value);
+    syncRootAppearance();
   }
 
   function setSidebarDirection(value) {
-    sidebarDirection = ["auto", "rtl", "ltr"].includes(value) ? value : "auto";
-    document.querySelectorAll(SIDEBAR_TITLE).forEach(applySidebarDirection);
+    sidebarDirection = normalizeSidebar(value);
+    const links = document.querySelectorAll(SIDEBAR_TITLE);
+    for (let i = 0; i < links.length; i++) applySidebarDirection(links[i]);
   }
 
   function setEnabled(next) {
-    if (next === enabled) {
-      if (enabled) refreshAll();
+    const nextBool = next === true;
+    if (nextBool === enabled) {
+      if (enabled) {
+        syncRootAppearance();
+        addStyles();
+        refreshAll();
+      }
       return;
     }
-    enabled = next;
+    enabled = nextBool;
     if (enabled) {
-      document.documentElement.setAttribute(ROOT_ATTR, 'true');
+      syncRootAppearance();
       addStyles();
       refreshAll();
       startObserving();
@@ -290,51 +568,81 @@
       startAutoReconcile();
     } else {
       stopAutoReconcile();
-      observer?.disconnect(); observer = null; observedRoot = null;
+      observer?.disconnect();
+      observer = null;
+      observedRoot = null;
       document.removeEventListener('input', onInput, true);
-      if (flushTimer !== null) clearTimeout(flushTimer);
-      flushTimer = null;
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      if (flushRaf !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(flushRaf);
+        flushRaf = null;
+      }
       pending.clear();
       document.getElementById(STYLE_ID)?.remove();
-      document.documentElement.removeAttribute(ROOT_ATTR);
-      document.querySelectorAll(`[${DIR_ATTR}]`).forEach(el => el.removeAttribute(DIR_ATTR));
-      document.querySelectorAll('[data-chatgpt-sidebar-align]').forEach(el => el.removeAttribute('data-chatgpt-sidebar-align'));
+      syncRootAppearance();
+      const markedNodes = document.querySelectorAll(`[${DIR_ATTR}]`);
+      for (let i = 0; i < markedNodes.length; i++) markedNodes[i].removeAttribute(DIR_ATTR);
+      const sidebarNodes = document.querySelectorAll(`[${SIDEBAR_ATTR}]`);
+      for (let i = 0; i < sidebarNodes.length; i++) sidebarNodes[i].removeAttribute(SIDEBAR_ATTR);
     }
   }
 
   function status() {
-    return {ok: true, enabled, messages: document.querySelectorAll(MESSAGE).length,
+    return {
+      ok: true,
+      enabled,
+      messages: document.querySelectorAll(MESSAGE).length,
       mainBlocks: document.querySelectorAll('main p,main h1,main h2,main h3,main h4,main h5,main h6').length,
       mainMarked: document.querySelectorAll(`main [${DIR_ATTR}]`).length,
       marked: document.querySelectorAll(`[${DIR_ATTR}]`).length,
-      reconcileRuns, mutationBatches, autoReconcileActive: reconcileTimer !== null, font: selectedFont, fontSize: selectedSize, sidebarDirection, version: '1.6.3'};
+      reconcileRuns,
+      mutationBatches,
+      autoReconcileActive: reconcileActive,
+      font: selectedFont,
+      fontSize: selectedSize,
+      sidebarDirection,
+      version: EXTENSION_VERSION
+    };
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message?.type === 'chatgpt-rtl-ping') {
+    if (!message || typeof message !== 'object') return;
+    // Reject messages from foreign extensions if runtime ID is available.
+    if (chrome.runtime?.id && sender?.id && sender.id !== chrome.runtime.id) return;
+
+    if (message.type === 'chatgpt-rtl-ping') {
       sendResponse(status());
-    } else if (message?.type === 'chatgpt-rtl-sync') {
+    } else if (message.type === 'chatgpt-rtl-sync') {
       if (message.font !== undefined) setFont(message.font);
       if (message.fontSize !== undefined) setSize(message.fontSize);
       if (message.sidebarDirection !== undefined) setSidebarDirection(message.sidebarDirection);
-      setEnabled(message.enabled === true);
+      if (message.enabled !== undefined) setEnabled(message.enabled === true);
       sendResponse(status());
     }
   });
+
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
+    if (area !== 'local' || !changes) return;
     if (changes.fontChoice) setFont(changes.fontChoice.newValue);
     if (changes.fontSize) setSize(changes.fontSize.newValue);
     if (changes.sidebarDirection) setSidebarDirection(changes.sidebarDirection.newValue);
     if (changes.buttonOn) setEnabled(changes.buttonOn.newValue === true);
   });
-  chrome.storage.local.get({buttonOn: false, fontChoice: 'default', fontSize: 0, sidebarDirection: 'auto'}, data => {
-    if (!chrome.runtime.lastError) {
-      setFont(data.fontChoice);
-      setSize(data.fontSize);
-      setSidebarDirection(data.sidebarDirection);
-      setEnabled(data.buttonOn === true);
+
+  chrome.storage.local.get(
+    { buttonOn: false, fontChoice: 'default', fontSize: 0, sidebarDirection: 'auto' },
+    (data) => {
+      if (!chrome.runtime.lastError && data) {
+        setFont(data.fontChoice);
+        setSize(data.fontSize);
+        setSidebarDirection(data.sidebarDirection);
+        setEnabled(data.buttonOn === true);
+      } else if (chrome.runtime.lastError) {
+        console.warn('[ChatGPT RTL] Storage error:', chrome.runtime.lastError.message);
+      }
     }
-    else console.warn('[ChatGPT RTL] Storage error:', chrome.runtime.lastError.message);
-  });
+  );
 })();

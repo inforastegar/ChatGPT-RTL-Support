@@ -1,106 +1,256 @@
-## Maintained fork: v1.6.3 (Chrome-tested)
+<div dir="rtl">
 
-This is a maintained fork of [ChatGPT RTL Support](https://github.com/inforastegar/ChatGPT-RTL-Support). This fork fixes the popup switch, RTL rendering of newly generated ChatGPT text/headings, and periodic synchronization without reopening the popup.
+# ChatGPT RTL Support — پشتیبانی هوشمند راست‌به‌چپ برای ChatGPT
 
-**Installation:** clone this repository; open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the folder containing `manifest.json`. Disable other RTL extensions and reload open ChatGPT tabs after updating.
+![Version](https://img.shields.io/badge/version-2.0.0-ea580c?style=flat-square)
+![Manifest](https://img.shields.io/badge/Manifest-V3-0f172a?style=flat-square)
+![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local%20%7C%20Zero%20Tracking-059669?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-334155?style=flat-square)
 
-**Verification:** the owner reported all observed issues resolved in Chrome on 2026-10-20. Automated Chromium tests use synthetic DOM fixtures, not a live ChatGPT account; future UI updates can require maintenance.
+افزونه‌ی متن‌باز، فوق‌سریع و امن برای مرورگرهای مبتنی بر Chromium (Chrome، Edge، Brave، Arc، Opera) که تجربه‌ی خواندن و نوشتن به زبان‌های راست‌به‌چپ (**فارسی، عربی و عبری**) را در محیط **ChatGPT** (`chatgpt.com` و `chat.openai.com`) به‌صورت کاملاً هوشمند، دقیق و استاندارد بهینه می‌کند.
 
-**Docs:** [راهنمای فارسی نگهداری، نصب و تست](docs/MAINTENANCE_FA.md) · [CI workflow](.github/workflows/rtl-regression.yml) · [DOM diagnostics](diagnostics/README_FA.md).
-
-**Permissions:** Chrome `storage`, `scripting`, and `tabs`, plus host permissions for ChatGPT domains, are needed for stored preferences and page updates. RTL processing is local; review the Persian guide for technical/privacy scope.
+> **نسخه ۲.۰.۰** با بازنویسی کامل موتور پردازش برای حداکثر سرعت و مصرف حداقلی حافظه، سخت‌سازی امنیتی و حذف مجوزهای اضافی، و طراحی کاملاً جدید پنجره‌ی تنظیمات بر پایه‌ی **دیزاین سیستم سی‌آرام روا (Rava CRM)** منتشر شده است.
 
 ---
-ChatGPT RTL Support extension
-==============================
 
-![screencapture-chat-openai-c-0c23ff21-a969-4fb3-9d13-92d17f681ee9-2023-12-08-12_19_44](https://github.com/rastegardev/css-layout-hack-extension/assets/85369490/2618ce4a-1b66-469a-8306-54dfebc7b552)
+## فهرست مطالب
 
-## 🪲 | Change Log
-V1.4.5: Vazirmatn font has been added to openai.com
+- [معرفی](#معرفی)
+- [کاربردها و مخاطبان](#کاربردها-و-مخاطبان)
+- [ویژگی‌ها و امکانات کلیدی](#ویژگیها-و-امکانات-کلیدی)
+- [راهنمای نصب](#راهنمای-نصب)
+- [راهنمای استفاده و تنظیمات](#راهنمای-استفاده-و-تنظیمات)
+- [معماری فنی و بهینه‌سازی عملکرد](#معماری-فنی-و-بهینهسازی-عملکرد)
+- [امنیت و حریم خصوصی](#امنیت-و-حریم-خصوصی)
+- [عیب‌یابی و اجرای تست‌ها](#عیبیابی-و-اجرای-تستها)
+- [تاریخچه تغییرات (Changelog)](#تاریخچه-تغییرات-changelog)
+- [مشارکت، پشتیبانی و مجوز](#مشارکت-پشتیبانی-و-مجوز)
+- [English Documentation](#english-documentation)
 
-## 🗂️ | Description
-EN:
-"Right-to-Left Language Support in ChatGPT" is a powerful extension for the Chrome browser that enhances the experience of using ChatGPT by supporting right-to-left languages like Arabic and Persian.
+---
 
-Have you ever wanted to communicate in your native right-to-left language using ChatGPT, only to realize that the text direction and layout aren’t displayed correctly? With the right-to-left language support in ChatGPT, eliminate this limitation and have a seamless conversation experience.
+## معرفی
 
-Key features:
+محیط پیش‌فرض ChatGPT برای زبان‌های چپ‌به‌راست (LTR) طراحی شده است. هنگام گفتگو به زبان فارسی یا عربی — به‌ویژه در متن‌های ترکیبی شامل اصطلاحات انگلیسی، علامت‌های نگارشی، فهرست‌ها، جدول‌ها و قطعه کدها — جهت متن و چینش پاراگراف‌ها به‌هم می‌ریزد و خوانایی به‌شدت کاهش می‌یابد.
 
-Right-to-Left Text Formatting: This extension applies right-to-left text direction in ChatGPT, ensuring that right-to-left languages are displayed correctly and legibly.
+**ChatGPT RTL Support** بدون تغییر در رابط کاربری اصلی ChatGPT و بدون ارسال هیچ داده‌ای به سرور خارجی، محتوای هر بلوک متنی (پاراگراف، عنوان، فهرست، نقل‌قول، جدول و کادر تایپ) را به‌صورت محلی تحلیل می‌کند و جهت دقیق آن را در لحظه (حتی حین استریم شدن پاسخ‌ها) تنظیم می‌نماید.
 
-Improved Readability: By correcting text layout, right-to-left language support in ChatGPT allows you to easily and comprehensively engage in conversations, enhancing the flow of communication.
+---
 
-List Formatting: This extension also adjusts list items to provide appropriate formatting and layout for right-to-left languages, enhancing the overall readability of chat-based content.
+## کاربردها و مخاطبان
 
-With right-to-left language support in ChatGPT, you can easily express yourself and effectively communicate in right-to-left languages within the ChatGPT environment. This extension ensures that your text in right-to-left languages like Persian, Arabic, or any other language appears accurately and optimally formatted for communication
+| گروه کاربری | کاربرد و مزیت کلیدی |
+| --- | --- |
+| **برنامه‌نویسان و مهندسان نرم‌افزار** | توضیحات فارسی کاملاً راست‌چین می‌شوند، در حالی که بلوک‌های کد (`pre`) و کدهای درون‌خطی (`code`) همیشه چپ‌چین و خوانا باقی می‌مانند؛ حتی اگر داخل کد رشته فارسی باشد. |
+| **پژوهشگران، دانشجویان و اساتید** | متون علمی فارسی به‌درستی چیده می‌شوند و فرمول‌های ریاضی (`KaTeX` / `MathJax` / `MathML`) به‌صورت ایزوله و چپ‌چین حفظ می‌شوند. |
+| **نویسندگان، مترجمان و تولیدکنندگان محتوا** | امکان انتخاب فونت‌های استاندارد فارسی نصب‌شده روی سیستم (مانند Vazirmatn، IRANSans، B Nazanin و...) و تنظیم اندازه فونت متن برای مطالعه طولانی‌مدت بدون خستگی چشم. |
+| **کاربران روزمره و تیم‌های کسب‌وکار** | هماهنگی کامل در گفتگوهای ترکیبی فارسی و انگلیسی، راست‌چین کردن عنوان گفتگوهای سایدبار در صورت نیاز، و کارکرد خودکار بدون نیاز به باز کردن مجدد پاپ‌آپ. |
 
-FA:
-"پشتیبانی از زبان‌های راست به چپ در چت جی پی تی" یک افزونه قدرتمند برای مرورگر Chrome است که تجربه استفاده از چت جی پی تی را با پشتیبانی از زبان‌های راست به چپ مانند عربی و فارسی بهبود می‌بخشد.
+---
 
-آیا تا به حال می‌خواستید با چت جی پی تی به زبان راست به چپ مادری خود ارتباط برقرار کنید، اما متوجه شدید که جهت و چینش متن به درستی نمایش داده نمی‌شود؟ با پشتیبانی از زبان‌های راست به چپ در چت جی پی تی، این محدودیت را از بین ببرید و تجربه‌ای بی‌نقص از گفتگو داشته باشید.
+## ویژگی‌ها و امکانات کلیدی
 
-ویژگی‌های کلیدی:
+- **تشخیص خودکار و دقیق در سطح بلوک:** تحلیل مجزای هر پاراگراف، تیتر (`h1`–`h6`)، آیتم لیست (`ul`/`ol`/`li`)، نقل‌قول (`blockquote`)، سلول جدول (`th`/`td`) و کادر نوشتن پیام.
+- **حفظ کامل محتوای فنی (Code & Math Safe):** بلوک‌های کد، کدهای درون‌خطی، کلیدهای میانبر (`kbd`) و فرمول‌های ریاضی همواره `LTR` و ایزوله (`unicode-bidi: isolate`) باقی می‌مانند و رشته‌های فارسی درون `<code>` باعث اشتباه در تشخیص جهت پاراگراف انگلیسی نمی‌شوند.
+- **پشتیبانی زنده از استریم و ناوبری SPA:** کارکرد پیوسته روی پاسخ‌های در حال تایپ، جابه‌جایی بین چت‌ها و حتی بازسازی ریشه DOM صفحه بدون نیاز به باز کردن پاپ‌آپ.
+- **انتخابگر هوشمند فونت سیستم:** خواندن فونت‌های نصب‌شده روی سیستم از طریق API رسمی `chrome.fontSettings`، تفکیک خودکار فونت‌های پیشنهادی فارسی/عربی در بالای فهرست، و نمایش **پیش‌نمایش زنده** در پاپ‌آپ.
+- **تنظیم اندازه فونت (12 تا 28 پیکسل):** تغییر اندازه فونت صرفاً روی متن‌های راست‌به‌چپ گفتگوها، بدون برهم زدن ظاهر سایدبار و منوهای ChatGPT.
+- **کنترل چینش سایدبار:** امکان تنظیم تراز عنوان گفتگوهای سایدبار در سه حالت **خودکار**، **راست‌چین** و **چپ‌چین**.
+- **رابط کاربری استاندارد (دیزاین سیستم سی‌آرام روا):** طراحی مدرن با فونت محلی `Vazirmatn`، پالت رنگی نارنجی روا و اسلیت، پشتیبانی کامل از حالت روشن و تاریک (**Light / Dark Mode**)، پشتیبانی دوزبانه (**فارسی / انگلیسی**)، ناوبری صفحه‌کلید و دسترس‌پذیری استاندارد (ARIA).
+- **موتور فوق‌سریع و کم‌مصرف:** استفاده از اسکنر کد کاراکتری بدون Regex، حذف پردازش‌های تکراری در هر چرخه، همگام‌سازی با `requestAnimationFrame` و توقف کامل تایمر پس‌زمینه در تب‌های غیرفعال (`visibilityState === 'hidden'`).
 
-فرمت‌بندی متن راست به چپ: این افزونه جهت متن را به شکل راست به چپ در چت جی پی تی اعمال می‌کند تا متن به زبان‌های راست به چپ به درستی و به شکلی خوانا نمایش داده شود.
+---
 
-خوانایی بهتر: با صحیح‌کردن چینش متن، پشتیبانی از زبان‌های راست به چپ در چت جی پی تی به شما این امکان را می‌دهد که به راحتی و با فهم به گفتگوی دیگران بپردازید و جریان ارتباطی را بهبود بخشید.
+## راهنمای نصب
 
-فرمت‌بندی لیست: این افزونه همچنین موارد لیست را تنظیم می‌کند تا فرمت‌بندی و چینش مناسبی برای زبان‌های راست به چپ فراهم کند و خوانایی کلی محتوای مبتنی بر چت را بهبود بخشد.
+### روش اول: نصب از طریق Chrome Web Store (توصیه‌شده)
 
-با پشتیبانی از زبان‌های راست به چپ در چت جی پی تی، شما می‌توانید به راحتی خودتان را بیان کرده و به صورت موثر در محیط چت جی پی تی به زبان‌های راست به چپ ارتباط برقرار کنید. این افزونه تضمین می‌کند که متن شما به زبان‌های راست به چپ مانند فارسی، عربی یا هر زبان دیگری به صورت دقیق و با چینش بهینه برای ارتباط به نمایش درآید.
+در صورت انتشار نسخه رسمی در فروشگاه کروم، کافی است صفحه افزونه را باز کرده و روی **Add to Chrome** کلیک کنید.
 
-AR:
-الدعم للغات اليمين إلى اليسار في ChatGPT" هو امتداد قوي لمتصفح Chrome يعزز تجربة استخدام ChatGPT من خلال دعم اللغات اليمين إلى اليسار مثل العربية والفارسية.
+### روش دوم: نصب دستی از سورس GitHub (حالت توسعه‌دهنده)
 
-هل سبق لك أن أردت التواصل بلغتك الأصلية من اليمين إلى اليسار باستخدام ChatGPT، لتكتشف أن اتجاه النص والتنسيق لا يعرضان بشكل صحيح؟ مع دعم اللغات من اليمين إلى اليسار في ChatGPT، احذف هذا القيد واستمتع بتجربة محادثة سلسة.
+1. مخزن را کلون کنید یا فایل ZIP آن را دانلود و استخراج نمایید:
+   ```bash
+   git clone https://github.com/inforastegar/ChatGPT-RTL-Support.git
+   ```
+2. در مرورگر Chrome (یا Edge / Brave) آدرس زیر را باز کنید:
+   ```text
+   chrome://extensions
+   ```
+3. از گوشه‌ی بالا، گزینه‌ی **Developer mode** (حالت توسعه‌دهنده) را فعال کنید.
+4. روی دکمه‌ی **Load unpacked** (بارگذاری اکستنشن بازشده) کلیک کرده و پوشه‌ی اصلی `ChatGPT-RTL-Support` (شامل فایل `manifest.json`) را انتخاب کنید.
+5. اگر قبلاً افزونه‌ی RTL دیگری برای ChatGPT نصب کرده‌اید، آن را غیرفعال کنید تا تداخلی ایجاد نشود.
+6. تب‌های باز `chatgpt.com` را یک‌بار بازخوانی (Reload) کنید.
 
-المميزات الرئيسية:
+---
 
-تنسيق النص من اليمين إلى اليسار: يطبق هذا الامتداد اتجاه النص من اليمين إلى اليسار في ChatGPT، مضمناً عرض اللغات من اليمين إلى اليسار بشكل صحيح وواضح.
+## راهنمای استفاده و تنظیمات
 
-زيادة قراءة النص: من خلال تصحيح تنسيق النص، يسمح دعم اللغات من اليمين إلى اليسار في ChatGPT لك بالمشاركة بسهولة وشمولية في المحادثات، مما يعزز تدفق الاتصال.
+پس از نصب، افزونه به‌صورت پیش‌فرض **فعال** است و روی تمام تب‌های `chatgpt.com` و `chat.openai.com` به‌صورت خودکار کار می‌کند. برای شخصی‌سازی تنظیمات، روی آیکون افزونه در نوار ابزار مرورگر کلیک کنید:
 
-تنسيق القوائم: يقوم هذا الامتداد أيضًا بضبط عناصر القوائم لتوفير تنسيق وتخطيط مناسب للغات من اليمين إلى اليسار، مما يعزز قراءة محتوى المحادثات بشكل عام.
+| بخش در پاپ‌آپ | عملکرد |
+| --- | --- |
+| **نوار وضعیت اتصال** | نشان می‌دهد آیا تب فعال شما ChatGPT است یا خیر؛ در حالت فعال، تعداد بلوک‌های پردازش‌شده را به‌صورت زنده نمایش می‌دهد و در تب‌های دیگر لینک سریع باز کردن ChatGPT را در اختیار می‌گذارد. |
+| **کلید اصلی (راست‌چین هوشمند گفتگوها)** | فعال یا غیرفعال کردن کامل موتور RTL. با خاموش کردن، تمام استایل‌ها، صفت‌های DOM، Observer و تایمرها به‌طور کامل پاکسازی می‌شوند. |
+| **فونت متن‌های راست‌به‌چپ** | انتخاب بین فونت پیش‌فرض ChatGPT یا هر یک از فونت‌های نصب‌شده روی سیستم شما. فونت‌های فارسی و عربی به‌طور خودکار در گروه اول فهرست می‌شوند و نتیجه‌ی انتخاب را در کادر پیش‌نمایش زنده می‌بینید. |
+| **اندازه فونت متن** | اسلایدر تنظیم اندازه فونت بین `12px` تا `28px` با دکمه بازگشت سریع به حالت **پیش‌فرض**. تغییرات به‌صورت لحظه‌ای در صفحه اعمال می‌شوند. |
+| **تراز عنوان گفتگوهای سایدبار** | کنترل سه‌حالته (**خودکار**، **راست‌چین**، **چپ‌چین**) فقط برای چینش عنوان‌های سایدبار، بدون تغییر در فونت یا سایز سایدبار. |
+| **دکمه بازنشانی** | بازگرداندن سریع فونت، اندازه فونت و تراز سایدبار به مقادیر پیش‌فرض. |
+| **دکمه‌های هدر (پوسته و زبان)** | تغییر آنی بین پوسته **روشن/تاریک** و تغییر زبان رابط پاپ‌آپ بین **فارسی (`فا`)** و **انگلیسی (`EN`)**. |
 
-مع دعم اللغات من اليمين إلى اليسار في ChatGPT، يمكنك التعبير بسهولة عن نفسك والتواصل بفعالية باللغات من اليمين إلى اليسار داخل بيئة ChatGPT. يضمن هذا الامتداد أن يظهر نصك باللغات من اليمين إلى اليسار مثل الفارسية، العربية، أو أي لغة أخرى بشكل دقيق ومنسق بشكل مثالي للتواصل.
+> تمام تنظیمات به‌صورت محلی در `chrome.storage.local` ذخیره شده و به‌طور خودکار بین همه‌ی تب‌های باز ChatGPT همگام‌سازی می‌شوند.
 
-## ✅ | Privacy Policy
-Thank you for using the ChatGPT RTL Support Chrome extension. This Privacy Policy is intended to provide you with clear and transparent information about how we handle your data and protect your privacy while using our extension.
-1. Data Collection and Usage
-We want to assure you that ChatGPT RTL Support does not collect any personal or browsing data from our users. We are committed to prioritizing your privacy and ensuring a safe browsing experience. Our extension focuses solely on providing enhanced right-to-left (RTL) support for your chat experiences and does not require any data to be collected for its functioning.
-2. Permissions
-The extension uses Chrome storage, scripting and tabs permissions, plus host access for ChatGPT sites, to apply and persist RTL settings. The extension is designed to work seamlessly within the browser environment without accessing any personal information or browsing history.
-3. Communication
-Your feedback and questions are important to us. If you have any concerns, inquiries, or feedback about the extension’s privacy practices, please feel free to contact us at [your email address]. We are here to address any questions you may have and to ensure that you have a positive experience using our extension.
-4. Updates
-We may update ChatGPT RTL Support periodically to enhance its functionality or to address any issues that may arise. Any changes made to data collection or usage, if ever required in the future, will be reflected in this Privacy Policy. It’s recommended that you review this policy occasionally to stay informed about any updates.
-5. Transparency
-We believe in transparency and want you to know that ChatGPT RTL Support does not collect any user data. We aim to provide a reliable and trustworthy extension that enhances right-to-left (RTL) support for your chat experiences without compromising your privacy.
-6. Resources
-For additional information about Chrome Web Store’s developer guidelines and Google’s privacy policies, please refer to the following resources:
-- Chrome Web Store Developer Guidelines
-- Google Privacy Policy
-7. Contact Us
-If you have any questions, concerns, or feedback about this Privacy Policy or the ChatGPT RTL Support Chrome extension, please contact us at business.rezarastegar@gmail.com. Your privacy matters to us, and we are dedicated to addressing your inquiries promptly.
-We appreciate your trust in using ChatGPT RTL Support and want to assure you that your privacy is our top priority. By using our extension, you agree to the practices outlined in this Privacy Policy.
-Thank you for choosing ChatGPT RTL Support! ❤️
+---
 
-## ✅ | سیاست حفظ حریم خصوصی
-از استفاده‌ی شما از افزونه کروم پشتیبانی از ChatGPT RTL استقبال می‌کنیم. این سیاست حفظ حریم خصوصی به منظور ارائه‌ی اطلاعات روشن و شفاف درباره چگونگی برخورد با داده‌های شما و حفاظت از حریم خصوصی‌تان در هنگام استفاده از افزونه ما طراحی شده است.
-1. جمع‌آوری و استفاده از داده
-می‌خواهیم به شما تضمین کنیم که پشتیبانی ChatGPT RTL هیچ گونه داده شخصی یا مرور کاربران را جمع‌آوری نمی‌کند. ما متعهد به اولویت دادن به حریم خصوصی شما و اطمینان از یک تجربه‌ی مرور امن هستیم. افزونه ما صرفاً بر روی بهبود پشتیبانی از حالت راست به چپ (RTL) در گفتگوها تمرکز دارد و برای عملکردش نیازی به جمع‌آوری داده ندارد.
-2. مجوزها
-این افزونه برای اعمال و حفظ تنظیمات RTL از مجوزهای storage، scripting و tabs و دسترسی به دامنه‌های ChatGPT استفاده می‌کند. این افزونه طراحی شده است تا بدون دسترسی به هیچگونه اطلاعات شخصی یا تاریخچه مرور کاربران در محیط مرورگر کار کند.
-3. ارتباط
-نظرات و سوالات شما برای ما مهم است. اگر هرگونه نگرانی، پرسش یا بازخوردی درباره سیاست‌های حفظ حریم خصوصی افزونه دارید، لطفاً به ما ایمیل بزنید. ما اینجا هستیم تا به هر سوالی که شما دارید پاسخ دهیم و اطمینان حاصل کنیم که تجربه‌ی مثبتی از استفاده از افزونه ما داشته باشید.
-4. به‌روزرسانی‌ها
-ممکن است ChatGPT RTL را به‌صورت دوره‌ای به‌روزرسانی کنیم تا عملکرد آن را بهبود بخشیم یا به هر مسئله‌ای که ممکن است پیش بیاید پاسخ دهیم. هر تغییری که در جمع‌آوری یا استفاده از داده‌ها، در صورت نیاز در آینده، اعمال شود، در این سیاست حفظ حریم خصوصی بازتاب داده خواهد شد. توصیه می‌شود که این سیاست را گاه‌فراموش مورد بررسی قرار دهید تا از هر به‌روزرسانی آگاه شوید.
-5. شفافیت
-ما به شفافیت اعتقاد داریم و می‌خواهیم بدانید که پشتیبانی ChatGPT RTL هیچگونه داده کاربر را جمع‌آوری نمی‌کند. هدف ما ارائه‌ی یک افزونه قابل اعتماد و قابل اطمینان است که پشتیبانی از حالت راست به چپ (RTL) در گفتگوها را بهبود می‌دهد بدون آسیب دیدن به حریم خصوصی شما.
-6. منابع
-برای اطلاعات بیشتر درباره رهنمودهای توسعه‌دهنده فروشگاه Chrome و سیاست‌های حفظ حریم خصوصی گوگل، لطفاً به منابع زیر مراجعه کنید:
-- رهنمودهای توسعه‌دهنده فروشگاه Chrome
-- سیاست حفظ حریم خصوصی گوگل
-7. تماس با ما
-اگر هرگونه سوال، نگرانی یا بازخوردی درباره این سیاست حفظ حریم خصوصی یا افزونه کروم ChatGPT RTL دارید، لطفاً با ما با آدرس ایمیل business.rezarastegar@gmail.com تماس بگیرید
+## معماری فنی و بهینه‌سازی عملکرد
+
+### ساختار پروژه
+
+```text
+ChatGPT-RTL-Support/
+├── manifest.json              # پیکربندی Manifest V3، مجوزهای حداقلی و CSP سخت‌گیرانه
+├── background.js              # Service Worker سبک برای مقداردهی اولیه و مهاجرت تنظیمات
+├── content.js                 # موتور اصلی و فوق‌سریع تشخیص و اعمال RTL در صفحات ChatGPT
+├── popup.html                 # ساختار معنایی و دسترس‌پذیر پاپ‌آپ (دیزاین سیستم روا)
+├── popup.css                  # توکن‌های طراحی Rava CRM، پوسته روشن/تاریک و فونت محلی
+├── popup.js                   # کنترلر پاپ‌آپ، دسته‌بندی هوشمند فونت‌ها و i18n
+├── assets/
+│   ├── fonts/                 # فایل‌های محلی Vazirmatn (Medium / Bold / Black)
+│   └── img/logo.png           # آیکون افزونه
+├── diagnostics/
+│   ├── live_dom_probe.js      # ابزار تشخیصی امن DOM (بدون ثبت متن گفتگو)
+│   └── README_FA.md           # راهنمای استفاده از ابزار تشخیصی
+├── tests/
+│   ├── test_mock_browser.py   # تست رگرسیون موتور RTL و پاپ‌آپ در Chromium
+│   ├── test_dom_probe_v162.py # تست ساختار DOM بدون wrapper و استریم
+│   ├── test_auto_reconcile.py # تست بازیابی خودکار و بازسازی ریشه DOM
+│   └── requirements.txt       # وابستگی‌های تست (Playwright)
+├── docs/
+│   └── MAINTENANCE_FA.md      # راهنمای نگهداری و توسعه
+└── .github/workflows/
+    └── rtl-regression.yml     # پایپ‌لاین CI برای بررسی سینتکس، مانیفست و تست‌های Chromium
+```
+
+### بهینه‌سازی‌های عملکردی در نسخه ۲.۰.۰
+
+1. **اسکنر کد کاراکتری `O(1)` در بهترین حالت:** جایگزینی Regexها با حلقه‌ی سبک بررسی `charCodeAt` که با دیدن نخستین کاراکتر فارسی/عربی/عبری فوراً متوقف می‌شود و با سقف امن اسکن (`4096` کاراکتر) از کندی روی بلوک‌های غول‌پیکر جلوگیری می‌کند.
+2. **حذف پردازش‌های تکراری (Single-Pass Deduplication):** استفاده از `Set` عناصر دیده‌شده در هر چرخه و حذف فرزندان تودرتو از صف `pending` پیش از اجرا، به‌طوری که هیچ گره‌ای دوبار پردازش نمی‌شود.
+3. **مسیر سریع استریم (Streaming Fast Path):** هنگام تغییر متن در یک پاراگراف در حال استریم، فقط همان بلوک هدف به‌روزرسانی می‌شود و از اسکن مجدد کل تاریخچه گفتگو جلوگیری می‌گردد.
+4. **فیلتر گره‌های غیرمتنی در `MutationObserver`:** نادیده‌گرفتن فوری تغییرات `SVG`، انیمیشن آیکون‌ها، `script`، `style` و `canvas` در همان لحظه‌ی ورود رویداد.
+5. **همگام‌سازی با فریم رندر (`requestAnimationFrame`):** دسته‌بندی تغییرات DOM و اعمال آن‌ها همگام با فریم نقاشی مرورگر برای جلوگیری از Layout Thrashing و لرزش صفحه؛ همچنین Throttle کردن اسلایدر اندازه فونت با `rAF`.
+6. **توقف کامل در پس‌زمینه:** خاموش شدن خودکار تایمر بازبینی دوره‌ای هنگام غیرفعال بودن تب (`document.visibilityState === 'hidden'`) و بازیابی آنی هنگام بازگشت کاربر به تب.
+7. **بهینه‌سازی CSS:** حذف سلکتورهای پرهزینه مانند `main pre *` و جایگزینی با قواعد دقیق‌تر و سازگار با فهرست‌ها، جدول‌ها و نقل‌قول‌های RTL.
+
+---
+
+## امنیت و حریم خصوصی
+
+### اصول امنیتی پیاده‌سازی‌شده
+
+- **اصل کمترین دسترسی (Least Privilege):** مجوز گسترده و غیرضروری `tabs` حذف و با `activeTab` جایگزین شده است تا افزونه هیچ دسترسی‌ای به تاریخچه مرور یا آدرس سایر تب‌های شما نداشته باشد.
+- **سیاست امنیتی محتوای سخت‌گیرانه (CSP):** اعمال `script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';` در صفحات افزونه.
+- **ضدعفونی نام فونت (CSS Sanitization):** اعتبارسنجی دقیق نام فونت‌ها برای جلوگیری از تزریق کاراکترهای کنترلی یا دستورهای CSS مخرب.
+- **اعتبارسنجی فرستنده پیام‌ها:** بررسی `sender.id === chrome.runtime.id` در شنونده پیام‌های `content.js`.
+- **بدون منابع خارجی و بدون ردیابی:** تمام فونت‌ها و آیکون‌های پاپ‌آپ به‌صورت کاملاً محلی بسته‌بندی شده‌اند، هیچ درخواست شبکه‌ای ارسال نمی‌شود، و در نصب یا به‌روزرسانی هیچ تب تبلیغاتی یا لینک ردیابی باز نمی‌گردد.
+
+### جدول شفافیت مجوزها (Permissions)
+
+| مجوز | دلیل استفاده | دسترسی به داده شخصی |
+| --- | --- | --- |
+| `storage` | ذخیره محلی تنظیمات کاربر (روشن/خاموش، فونت، اندازه، سایدبار، پوسته و زبان) | خیر — فقط ذخیره محلی در مرورگر خودتان |
+| `activeTab` | تشخیص اینکه آیا تب فعلی هنگام باز کردن پاپ‌آپ مربوط به ChatGPT است یا خیر | خیر — بدون دسترسی به تاریخچه یا سایر تب‌ها |
+| `scripting` | تزریق `content.js` در تب‌های ChatGPT که پیش از نصب افزونه باز بوده‌اند | خیر — محدود به دامنه‌های مجاز ChatGPT |
+| `fontSettings` | خواندن فهرست نام فونت‌های نصب‌شده روی سیستم شما برای انتخابگر فونت | خیر — فقط در حافظه محلی مرورگر |
+| `host_permissions` (`chatgpt.com`, `chat.openai.com`) | اجرای اسکریپت اصلاح جهت متن صرفاً روی سایت ChatGPT | خیر — هیچ متنی ذخیره یا به خارج ارسال نمی‌شود |
+
+### سیاست حفظ حریم خصوصی (Privacy Policy)
+
+افزونه **ChatGPT RTL Support** هیچ‌گونه اطلاعات شخصی، متن گفتگوها، تاریخچه مرور، کوکی یا داده‌ی تحلیلی (Analytics/Telemetry) را جمع‌آوری، ذخیره یا به هیچ سروری ارسال نمی‌کند. تمامی تحلیل‌های تشخیص جهت متن به‌صورت ۱۰۰٪ محلی داخل مرورگر شما انجام می‌شود.
+
+---
+
+## عیب‌یابی و اجرای تست‌ها
+
+### رفع مشکلات رایج
+
+| مشکل | راه‌حل |
+| --- | --- |
+| پس از نصب یا به‌روزرسانی تغییری روی تب باز نمی‌بینید | تب `chatgpt.com` را یک‌بار Reload کنید و در `chrome://extensions` از فعال بودن فقط یک نسخه از افزونه مطمئن شوید. |
+| فونت انتخاب‌شده تغییر نکرده است | مطمئن شوید کلید اصلی افزونه روی حالت **فعال** است و فونت مورد نظر از حروف فارسی پشتیبانی می‌کند (فونت‌های فارسی نصب‌شده در گروه اول لیست نمایش داده می‌شوند). |
+| در ساختار جدید ChatGPT بخشی از متن چپ‌چین مانده است | از ابزار تشخیصی امن `diagnostics/live_dom_probe.js` (طبق [راهنمای تشخیصی](diagnostics/README_FA.md)) استفاده کنید و فقط خروجی ساختاری (بدون متن چت) را در [Issues](https://github.com/inforastegar/ChatGPT-RTL-Support/issues) ثبت نمایید. |
+
+### اجرای تست‌های خودکار (Playwright + Chromium)
+
+```bash
+# بررسی سینتکس جاوااسکریپت
+for f in content.js popup.js background.js diagnostics/live_dom_probe.js; do
+  node --check "$f"
+done
+
+# نصب وابستگی‌ها و اجرای تست‌های رگرسیون مرورگر
+python3 -m pip install -r tests/requirements.txt
+python3 -m playwright install chromium
+python3 tests/test_mock_browser.py
+python3 tests/test_dom_probe_v162.py
+python3 tests/test_auto_reconcile.py
+```
+
+---
+
+## تاریخچه تغییرات (Changelog)
+
+- **v2.0.0**
+  - بازطراحی کامل پاپ‌آپ بر پایه‌ی **دیزاین سیستم سی‌آرام روا (Rava CRM)** با فونت محلی `Vazirmatn`، پشتیبانی از Dark Mode، رابط دوزبانه (`FA`/`EN`) و پیش‌نمایش زنده فونت.
+  - حذف لینک `Buy Me a Coffee` و پاکسازی فایل‌های منسوخ و غیرضروری.
+  - سخت‌سازی امنیتی: جایگزینی `tabs` با `activeTab`، افزودن CSP سخت‌گیرانه، اعتبارسنجی فرستنده پیام‌ها، ضدعفونی نام فونت و حذف باز شدن خودکار تب خارجی در نصب/آپدیت.
+  - بازنویسی موتور عملکردی `content.js`: اسکنر سریع بدون Regex، حذف پردازش تکراری، مسیر سریع استریم، توقف تایمر در تب‌های پس‌زمینه، پشتیبانی RTL از لیست‌ها/جدول‌ها/نقل‌قول‌ها، حفظ فونت و سایز هنگام بازسازی ریشه DOM و عدم تاثیر متن داخل `<code>` روی جهت پاراگراف.
+  - بازنویسی کامل مستندات و توسعه تست‌های خودکار.
+- **v1.6.3** — بازبینی خودکار و مستقل از پاپ‌آپ، افزودن تست‌های CI با Chromium و مستندات نگهداری.
+- **v1.6.2** — پشتیبانی از DOM بدون wrapper پیام در نسخه‌های جدید ChatGPT.
+- **v1.6.1** — اصلاح ذخیره حالت On/Off، انتخاب فونت سیستم، اندازه فونت و تراز سایدبار.
+- **v1.4.5** — افزودن پشتیبانی فونت Vazirmatn.
+
+---
+
+## مشارکت، پشتیبانی و مجوز
+
+- **گزارش باگ یا پیشنهاد ویژگی:** [GitHub Issues](https://github.com/inforastegar/ChatGPT-RTL-Support/issues)
+- **راهنمای نگهداری و توسعه:** [docs/MAINTENANCE_FA.md](docs/MAINTENANCE_FA.md)
+- **تماس:** `business.rezarastegar@gmail.com`
+- **مجوز انتشار:** منتشرشده تحت مجوز متن‌باز [MIT License](LICENSE.txt).
+
+</div>
+
+---
+
+## English Documentation
+
+### Overview
+
+**ChatGPT RTL Support** is an open-source, privacy-first, high-performance Manifest V3 Chrome extension that brings seamless Right-to-Left (**Persian, Arabic, Hebrew**) formatting to **ChatGPT** (`chatgpt.com` and `chat.openai.com`).
+
+### Key Features
+
+- **Smart Per-Block Direction Detection:** Automatically detects RTL/LTR per paragraph, heading, list, blockquote, table cell, and composer input—even during live streaming and SPA navigation without opening the popup.
+- **Code & Math Isolation:** Keeps code blocks (`<pre>`), inline code (`<code>`), `<kbd>`, and math (`KaTeX`, `MathJax`, `<math>`) strictly LTR and isolated, preventing Persian/Arabic strings inside inline code from flipping English paragraphs.
+- **Custom Local Typography:** Choose any locally installed system font via Chrome's `fontSettings` API (with Persian/Arabic fonts automatically grouped at the top and a live preview), plus customizable font size (`12–28 px`) for RTL conversation text only.
+- **Sidebar Alignment Control:** Align ChatGPT sidebar conversation titles (`Auto`, `Right`, or `Left`) without altering native sidebar typography or layout.
+- **Modern Accessible Popup UI:** Built with the **Rava CRM Design System** (locally bundled `Vazirmatn` font, Light/Dark themes, FA/EN UI language toggle, full keyboard & ARIA accessibility).
+- **High Performance:** Zero-regex char-code direction scanner, single-pass DOM deduplication, streaming fast path, `requestAnimationFrame` batching, and automatic background heartbeat pause when tabs are hidden.
+
+### Installation (Developer Mode)
+
+1. Clone or download this repository:
+   ```bash
+   git clone https://github.com/inforastegar/ChatGPT-RTL-Support.git
+   ```
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and select the repository directory containing `manifest.json`.
+4. Reload any open `chatgpt.com` tabs.
+
+### Security & Privacy Policy
+
+- **Zero Data Collection:** No personal data, prompts, chat content, browsing history, or telemetry is ever collected or transmitted. All processing happens 100% locally in your browser.
+- **Least-Privilege Permissions:** Uses only `storage`, `activeTab`, `scripting`, `fontSettings`, and host permissions strictly scoped to `https://chatgpt.com/*` and `https://chat.openai.com/*`.
+- **Hardened MV3 Setup:** Strict extension CSP, CSS font-name sanitization, message sender verification, and zero third-party CDNs or unsolicited external tabs.
+- **Contact:** `business.rezarastegar@gmail.com` · Licensed under [MIT](LICENSE.txt).

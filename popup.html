@@ -1,46 +1,164 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ChatGPT RTL Support</title>
   <link rel="stylesheet" href="./popup.css">
-  <link rel="stylesheet" href="./popup-v161.css">
 </head>
 <body>
-  <div class="popup">
-    <div>
-      <a href="https://zaya.io/f89a0" target="_blank" rel="noopener noreferrer" class="coffee"><p>Buy Me a Coffee ☕️</p></a>
-      <h1>ChatGPT <span class="eye">🤖</span> RTL Support</h1>
-      <p class="messageAlert" role="status"></p>
-      <button class="button" type="button" role="switch" aria-checked="false" aria-label="Enable RTL">
-        <span class="half" style="left: 0;">On</span>
-        <span class="half" style="right: 0;">Off</span>
-        <span class="circle"></span>
-      </button>
-      <div class="font-setting">
-        <label for="font-choice">Font / فونت</label>
-        <select id="font-choice" aria-label="Select font by source"><optgroup label="ChatGPT / Non-system"><option value="default">Default (ChatGPT)</option></optgroup><optgroup id="system-font-group" label="Installed system fonts"></optgroup></select>
-        <div class="font-legend"><span class="font-legend-default">● ChatGPT default</span><span class="font-legend-system">● System fonts</span></div>
-        <small>Fonts installed on your computer, detected by Chrome.</small>
-        <label for="sidebar-direction">Sidebar title alignment</label>
-        <select id="sidebar-direction" aria-label="Sidebar title alignment"><option value="auto">Auto (ChatGPT default)</option><option value="rtl">Right</option><option value="ltr">Left</option></select>
-        <small>Changes alignment only; sidebar font and size remain original.</small>
-        <label for="font-size">Font size / اندازه فونت: <output id="font-size-value" for="font-size">Default</output></label>
-        <input type="range" id="font-size" min="12" max="28" step="1" value="16" aria-label="Font size" list="font-size-marks">
-        <datalist id="font-size-marks"><option value="12"></option><option value="16"></option><option value="20"></option><option value="24"></option><option value="28"></option></datalist>
-        <button type="button" id="font-size-reset" class="font-size-reset">Reset to default size</button>
-        <small>Default or 12–28 px. Only RTL conversation text changes; sidebar stays untouched.</small>
+  <div class="shell">
+    <!-- Header Banner (Rava CRM SectionBanner) -->
+    <header class="rava-banner">
+      <div class="rava-brand">
+        <span class="icon-tile" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 6H9M21 12H7M21 18H11M5 9l-3 3 3 3"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 id="app-title">ChatGPT RTL</h1>
+            <span class="version-pill" id="version-badge" dir="ltr">v2.0.0</span>
+          </div>
+          <p class="brand-sub" data-i18n="subtitle">پشتیبانی هوشمند راست‌به‌چپ</p>
+        </div>
       </div>
+
+      <div class="header-actions">
+        <button type="button" id="lang-toggle" class="icon-btn" title="Switch language / تغییر زبان" aria-label="Switch language">EN</button>
+        <button type="button" id="theme-toggle" class="icon-btn" title="تغییر پوسته روشن/تاریک" aria-label="Toggle theme">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Connection Bar -->
+    <div class="status-strip" id="connection-strip">
+      <span class="status-pill" id="connection-pill" data-state="idle">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="connection-text" data-i18n="statusChecking">در حال بررسی تب فعال…</span>
+      </span>
+      <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" id="open-chatgpt-link" class="open-link" hidden>
+        <span data-i18n="openChatGPT">باز کردن ChatGPT</span>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>
+        </svg>
+      </a>
+      <span class="live-counter" id="live-counter" hidden></span>
     </div>
-    <div><img src="./assets/img/popup-optimized.webp" alt="RTL illustration" class="image"></div>
+
+    <!-- Contextual Alert (Rava CRM AlertBox) -->
+    <div class="messageAlert rava-alert" role="status" aria-live="polite" data-tone="info" hidden></div>
+
+    <!-- Master Power Switch (Rava CRM ToggleRow) -->
+    <button class="button rava-toggle" type="button" role="switch" aria-checked="false" aria-label="Enable RTL" data-enabled="false">
+      <span class="toggle-copy">
+        <span class="toggle-title-row">
+          <span class="toggle-title" data-i18n="toggleTitle">راست‌چین هوشمند گفتگوها</span>
+          <span class="rava-badge" id="toggle-badge" data-on="false" data-i18n="statusOff">غیرفعال</span>
+        </span>
+        <span class="toggle-desc" data-i18n="toggleDesc">تشخیص خودکار فارسی و عربی؛ حفظ بلوک‌های کد و فرمول‌ها به شکل چپ‌چین</span>
+      </span>
+      <span class="switch-track" aria-hidden="true">
+        <span class="switch-thumb"></span>
+      </span>
+    </button>
+
+    <!-- Settings Panel (Rava CRM Panel) -->
+    <section class="rava-panel" aria-labelledby="settings-heading">
+      <header class="panel-header">
+        <div class="panel-title-wrap">
+          <span class="panel-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </span>
+          <h2 id="settings-heading" class="panel-title" data-i18n="settingsTitle">تنظیمات تایپوگرافی و چیدمان</h2>
+        </div>
+        <button type="button" id="reset-all" class="btn-ghost-xs" data-i18n="resetAll">بازنشانی</button>
+      </header>
+
+      <div class="panel-body">
+        <!-- Font Choice -->
+        <div class="control-group">
+          <div class="label-row">
+            <label for="font-choice" class="rava-label" data-i18n="fontLabel">فونت متن‌های راست‌به‌چپ</label>
+            <span class="source-chip" id="font-source-chip" data-source="default" data-i18n="sourceDefault">پیش‌فرض ChatGPT</span>
+          </div>
+          <div class="select-wrap">
+            <select id="font-choice" class="rava-field" aria-label="Select font">
+              <optgroup id="default-font-group" label="ChatGPT">
+                <option value="default" data-i18n="fontDefaultOption">پیش‌فرض (ChatGPT)</option>
+              </optgroup>
+              <optgroup id="rtl-font-group" label="فونت‌های پیشنهادی فارسی / عربی" hidden></optgroup>
+              <optgroup id="system-font-group" label="فونت‌های نصب‌شده سیستم"></optgroup>
+            </select>
+            <svg class="select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </div>
+          <div class="font-preview" id="font-preview" dir="rtl" aria-hidden="true">
+            نمونه متن فارسی در <span dir="ltr">ChatGPT</span> — ۱۲۳
+          </div>
+        </div>
+
+        <!-- Font Size -->
+        <div class="control-group">
+          <div class="label-row">
+            <label for="font-size" class="rava-label" data-i18n="sizeLabel">اندازه فونت متن</label>
+            <div class="size-controls-meta">
+              <output id="font-size-value" for="font-size" class="size-badge" dir="ltr" data-value="0">پیش‌فرض</output>
+              <button type="button" id="font-size-reset" class="font-size-reset btn-ghost-xs" data-i18n="sizeReset">پیش‌فرض</button>
+            </div>
+          </div>
+          <input type="range" id="font-size" class="rava-range" min="12" max="28" step="1" value="16" aria-label="Font size" list="font-size-marks">
+          <datalist id="font-size-marks">
+            <option value="12"></option>
+            <option value="16"></option>
+            <option value="20"></option>
+            <option value="24"></option>
+            <option value="28"></option>
+          </datalist>
+          <div class="range-ticks" aria-hidden="true">
+            <span>12</span><span>16</span><span>20</span><span>24</span><span>28 px</span>
+          </div>
+        </div>
+
+        <!-- Sidebar Title Alignment -->
+        <div class="control-group">
+          <div class="label-row">
+            <label for="sidebar-direction" class="rava-label" data-i18n="sidebarLabel">تراز عنوان گفتگوهای سایدبار</label>
+          </div>
+          <select id="sidebar-direction" class="sr-only" aria-label="Sidebar title alignment">
+            <option value="auto">Auto</option>
+            <option value="rtl">Right</option>
+            <option value="ltr">Left</option>
+          </select>
+          <div class="segmented" role="radiogroup" aria-label="Sidebar title alignment" id="sidebar-segmented">
+            <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="auto" data-i18n="sidebarAuto">خودکار</button>
+            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="rtl" data-i18n="sidebarRtl">راست‌چین</button>
+            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="ltr" data-i18n="sidebarLtr">چپ‌چین</button>
+          </div>
+          <p class="field-hint" data-i18n="sidebarHint">فقط جهت عنوان‌های سایدبار تغییر می‌کند؛ فونت و اندازه اصلی دست‌نخورده می‌ماند.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Links -->
+    <footer class="links" aria-label="Links">
+      <a href="https://rastegar.info/chatgpt-rtl-support/" target="_blank" rel="noopener noreferrer" data-i18n="linkAbout">درباره</a>
+      <a href="https://rastegar.info/chatgpt-rtl-support/#privacy" target="_blank" rel="noopener noreferrer" data-i18n="linkPrivacy">حریم خصوصی</a>
+      <a href="https://github.com/inforastegar/ChatGPT-RTL-Support" target="_blank" rel="noopener noreferrer" data-i18n="linkSource">کد منبع</a>
+      <a href="https://github.com/inforastegar/ChatGPT-RTL-Support/issues" target="_blank" rel="noopener noreferrer" data-i18n="linkIssues">گزارش خطا</a>
+    </footer>
   </div>
-  <div class="links">
-    <a href="https://rastegar.info/chatgpt-rtl-support/" target="_blank" rel="noopener noreferrer">About</a>
-    <a href="https://rastegar.info/chatgpt-rtl-support/#privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a>
-    <a href="https://github.com/ehsanrs2/ChatGPT-RTL-Support" target="_blank" rel="noopener noreferrer">Source code</a>
-    <a href="https://github.com/inforastegar/ChatGPT-RTL-Support/issues" target="_blank" rel="noopener noreferrer">Report issue</a>
-  </div>
+
   <script src="./popup.js"></script>
 </body>
 </html>
