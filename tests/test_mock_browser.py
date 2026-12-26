@@ -95,9 +95,18 @@ with sync_playwright() as p:
     assert attr('#rtl-old') == 'rtl', attr('#rtl-old')
     assert attr('#ltr-old') == 'ltr', attr('#ltr-old')
     assert attr('#ltr-with-rtl-code') == 'ltr', attr('#ltr-with-rtl-code')
-    # Reject unsafe CSS font injection attempts
+    # Default font must be bundled Vazirmatn and applied across sidebar, header, and chat (not code).
+    assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-font')") == 'vazirmatn'
+    assert 'Vazirmatn' in page.locator('#sidebar-title').evaluate('(e) => getComputedStyle(e).fontFamily')
+    assert 'Vazirmatn' in page.locator('#global-ui').evaluate('(e) => getComputedStyle(e).fontFamily')
+    assert 'Vazirmatn' not in page.locator('#code').evaluate('(e) => getComputedStyle(e).fontFamily')
+    # Reject unsafe CSS font injection attempts (falls back to Vazirmatn default)
     page.evaluate("window.__messageListener({type: 'chatgpt-rtl-sync', enabled: true, font: 'Bad; } body { display:none }'}, null, () => {})")
-    assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-font')") == 'default'
+    assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-font')") == 'vazirmatn'
+    # Native option disables font override cleanly
+    page.evaluate("window.__messageListener({type: 'chatgpt-rtl-sync', enabled: true, font: 'native'}, null, () => {})")
+    assert page.evaluate("document.documentElement.getAttribute('data-chatgpt-rtl-font')") == 'native'
+    page.evaluate("window.__messageListener({type: 'chatgpt-rtl-sync', enabled: true, font: 'default'}, null, () => {})")
     assert page.locator('#title').evaluate('(e) => getComputedStyle(e).textAlign') == 'right'
     assert page.locator('#code').evaluate('(e) => getComputedStyle(e).direction') == 'ltr'
     assert page.locator('#global-ui').evaluate('(e) => getComputedStyle(e).direction') == 'ltr'
@@ -144,7 +153,7 @@ with sync_playwright() as p:
     assert popup.locator('.button').get_attribute('aria-checked') == 'true'
     assert popup.locator('.button').get_attribute('data-enabled') == 'true'
     assert popup.evaluate('window.__storageSetCount') == 0
-    assert popup.locator('#font-choice option').count() == 3
+    assert popup.locator('#font-choice option').count() == 4
     assert 'buy me a coffee' not in popup.content().lower()
     assert 'zaya.io' not in popup.content().lower()
     popup.locator('.button').click()

@@ -2,7 +2,7 @@
 
 # ChatGPT RTL Support — پشتیبانی هوشمند راست‌به‌چپ برای ChatGPT
 
-![Version](https://img.shields.io/badge/version-2.0.0-ea580c?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.0.1-ea580c?style=flat-square)
 ![Manifest](https://img.shields.io/badge/Manifest-V3-0f172a?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local%20%7C%20Zero%20Tracking-059669?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-334155?style=flat-square)
@@ -53,7 +53,7 @@
 - **تشخیص خودکار و دقیق در سطح بلوک:** تحلیل مجزای هر پاراگراف، تیتر (`h1`–`h6`)، آیتم لیست (`ul`/`ol`/`li`)، نقل‌قول (`blockquote`)، سلول جدول (`th`/`td`) و کادر نوشتن پیام.
 - **حفظ کامل محتوای فنی (Code & Math Safe):** بلوک‌های کد، کدهای درون‌خطی، کلیدهای میانبر (`kbd`) و فرمول‌های ریاضی همواره `LTR` و ایزوله (`unicode-bidi: isolate`) باقی می‌مانند و رشته‌های فارسی درون `<code>` باعث اشتباه در تشخیص جهت پاراگراف انگلیسی نمی‌شوند.
 - **پشتیبانی زنده از استریم و ناوبری SPA:** کارکرد پیوسته روی پاسخ‌های در حال تایپ، جابه‌جایی بین چت‌ها و حتی بازسازی ریشه DOM صفحه بدون نیاز به باز کردن پاپ‌آپ.
-- **انتخابگر هوشمند فونت سیستم:** خواندن فونت‌های نصب‌شده روی سیستم از طریق API رسمی `chrome.fontSettings`، تفکیک خودکار فونت‌های پیشنهادی فارسی/عربی در بالای فهرست، و نمایش **پیش‌نمایش زنده** در پاپ‌آپ.
+- **فونت پیش‌فرض وزیرمتن (Vazirmatn) در سراسر سایت:** فونت استاندارد و محلی **وزیرمتن** به‌صورت پیش‌فرض و داخلی (بدون نیاز به نصب روی سیستم) در کل محیط ChatGPT — شامل **گفتگوها، سایدبار، پنجره تنظیمات، منوها، هدر و کادر تایپ** — اعمال می‌شود، در حالی که کدها و فرمول‌ها بدون تغییر باقی می‌مانند. همچنین می‌توانید هر فونت نصب‌شده روی سیستم یا فونت اصلی ChatGPT را با پیش‌نمایش زنده انتخاب کنید.
 - **تنظیم اندازه فونت (12 تا 28 پیکسل):** تغییر اندازه فونت صرفاً روی متن‌های راست‌به‌چپ گفتگوها، بدون برهم زدن ظاهر سایدبار و منوهای ChatGPT.
 - **کنترل چینش سایدبار:** امکان تنظیم تراز عنوان گفتگوهای سایدبار در سه حالت **خودکار**، **راست‌چین** و **چپ‌چین**.
 - **رابط کاربری استاندارد (دیزاین سیستم سی‌آرام روا):** طراحی مدرن با فونت محلی `Vazirmatn`، پالت رنگی نارنجی روا و اسلیت، پشتیبانی کامل از حالت روشن و تاریک (**Light / Dark Mode**)، پشتیبانی دوزبانه (**فارسی / انگلیسی**)، ناوبری صفحه‌کلید و دسترس‌پذیری استاندارد (ARIA).
@@ -92,7 +92,7 @@
 | --- | --- |
 | **نوار وضعیت اتصال** | نشان می‌دهد آیا تب فعال شما ChatGPT است یا خیر؛ در حالت فعال، تعداد بلوک‌های پردازش‌شده را به‌صورت زنده نمایش می‌دهد و در تب‌های دیگر لینک سریع باز کردن ChatGPT را در اختیار می‌گذارد. |
 | **کلید اصلی (راست‌چین هوشمند گفتگوها)** | فعال یا غیرفعال کردن کامل موتور RTL. با خاموش کردن، تمام استایل‌ها، صفت‌های DOM، Observer و تایمرها به‌طور کامل پاکسازی می‌شوند. |
-| **فونت متن‌های راست‌به‌چپ** | انتخاب بین فونت پیش‌فرض ChatGPT یا هر یک از فونت‌های نصب‌شده روی سیستم شما. فونت‌های فارسی و عربی به‌طور خودکار در گروه اول فهرست می‌شوند و نتیجه‌ی انتخاب را در کادر پیش‌نمایش زنده می‌بینید. |
+| **فونت سراسر سایت** | به‌صورت پیش‌فرض روی **وزیرمتن (Vazirmatn داخلی)** تنظیم است و روی کل سایت (چت، سایدبار، تنظیمات و منوها) اعمال می‌شود. امکان بازگشت به فونت اصلی ChatGPT یا انتخاب هر فونت نصب‌شده روی سیستم با پیش‌نمایش زنده فراهم است. |
 | **اندازه فونت متن** | اسلایدر تنظیم اندازه فونت بین `12px` تا `28px` با دکمه بازگشت سریع به حالت **پیش‌فرض**. تغییرات به‌صورت لحظه‌ای در صفحه اعمال می‌شوند. |
 | **تراز عنوان گفتگوهای سایدبار** | کنترل سه‌حالته (**خودکار**، **راست‌چین**، **چپ‌چین**) فقط برای چینش عنوان‌های سایدبار، بدون تغییر در فونت یا سایز سایدبار. |
 | **دکمه بازنشانی** | بازگرداندن سریع فونت، اندازه فونت و تراز سایدبار به مقادیر پیش‌فرض. |
@@ -199,6 +199,10 @@ python3 tests/test_auto_reconcile.py
 
 ## تاریخچه تغییرات (Changelog)
 
+- **v2.0.1**
+  - تنظیم **وزیرمتن (Vazirmatn)** داخلی به عنوان فونت پیش‌فرض افزونه از طریق `web_accessible_resources` (بدون نیاز به نصب جداگانه روی سیستم).
+  - اعمال یکپارچه فونت در **سراسر سایت ChatGPT** (چت، سایدبار، تنظیمات، دیالوگ‌ها، منوها، هدر و کادر تایپ) با بازنویسی متغیرهای CSS رسمی ChatGPT (`--font-sans`، `--font-content`، `--font-ui-family` و...) و حفظ کامل فونت کدها و فرمول‌ها.
+  - افزودن گزینه «فونت اصلی ChatGPT (بدون تغییر)» در انتخابگر فونت پاپ‌آپ.
 - **v2.0.0**
   - بازطراحی کامل پاپ‌آپ بر پایه‌ی **دیزاین سیستم سی‌آرام روا (Rava CRM)** با فونت محلی `Vazirmatn`، پشتیبانی از Dark Mode، رابط دوزبانه (`FA`/`EN`) و پیش‌نمایش زنده فونت.
   - حذف لینک `Buy Me a Coffee` و پاکسازی فایل‌های منسوخ و غیرضروری.
@@ -233,7 +237,7 @@ python3 tests/test_auto_reconcile.py
 
 - **Smart Per-Block Direction Detection:** Automatically detects RTL/LTR per paragraph, heading, list, blockquote, table cell, and composer input—even during live streaming and SPA navigation without opening the popup.
 - **Code & Math Isolation:** Keeps code blocks (`<pre>`), inline code (`<code>`), `<kbd>`, and math (`KaTeX`, `MathJax`, `<math>`) strictly LTR and isolated, preventing Persian/Arabic strings inside inline code from flipping English paragraphs.
-- **Custom Local Typography:** Choose any locally installed system font via Chrome's `fontSettings` API (with Persian/Arabic fonts automatically grouped at the top and a live preview), plus customizable font size (`12–28 px`) for RTL conversation text only.
+- **Site-Wide Bundled Vazirmatn Font (Default):** Ships with locally bundled **Vazirmatn** as the default font and applies it consistently across the **entire ChatGPT interface** (chat messages, sidebar, settings modals, menus, header, and composer) while keeping code blocks and math formulas untouched. Users can also pick ChatGPT's native font or any locally installed system font with a live preview.
 - **Sidebar Alignment Control:** Align ChatGPT sidebar conversation titles (`Auto`, `Right`, or `Left`) without altering native sidebar typography or layout.
 - **Modern Accessible Popup UI:** Built with the **Rava CRM Design System** (locally bundled `Vazirmatn` font, Light/Dark themes, FA/EN UI language toggle, full keyboard & ARIA accessibility).
 - **High Performance:** Zero-regex char-code direction scanner, single-pass DOM deduplication, streaming fast path, `requestAnimationFrame` batching, and automatic background heartbeat pause when tabs are hidden.

@@ -32,11 +32,14 @@
       ariaDisable: 'غیرفعال‌سازی راست‌چین',
       settingsTitle: 'تنظیمات تایپوگرافی و چیدمان',
       resetAll: 'بازنشانی',
-      fontLabel: 'فونت متن‌های راست‌به‌چپ',
-      sourceDefault: 'پیش‌فرض ChatGPT',
+      fontLabel: 'فونت سراسر سایت',
+      sourceDefault: 'وزیرمتن (داخلی)',
+      sourceNative: 'فونت اصلی ChatGPT',
       sourceSystem: 'فونت سیستم',
-      fontDefaultOption: 'پیش‌فرض (ChatGPT)',
-      groupDefault: 'ChatGPT',
+      fontDefaultOption: 'وزیرمتن — Vazirmatn (پیش‌فرض)',
+      fontNativeOption: 'فونت اصلی ChatGPT (بدون تغییر)',
+      fontHint: 'در سراسر سایت (چت، سایدبار و تنظیمات) اعمال می‌شود؛ کدها و فرمول‌ها بدون تغییر می‌مانند.',
+      groupDefault: 'پیش‌فرض افزونه و ChatGPT',
       groupRtl: 'فونت‌های پیشنهادی فارسی / عربی',
       groupSystem: 'همه فونت‌های نصب‌شده سیستم',
       sizeLabel: 'اندازه فونت متن',
@@ -75,11 +78,14 @@
       ariaDisable: 'Disable RTL',
       settingsTitle: 'Typography & Layout',
       resetAll: 'Reset',
-      fontLabel: 'RTL Conversation Font',
-      sourceDefault: 'ChatGPT Default',
+      fontLabel: 'Site-wide Font',
+      sourceDefault: 'Vazirmatn (Built-in)',
+      sourceNative: 'ChatGPT Native',
       sourceSystem: 'System Font',
-      fontDefaultOption: 'Default (ChatGPT)',
-      groupDefault: 'ChatGPT',
+      fontDefaultOption: 'Vazirmatn (Default)',
+      fontNativeOption: 'ChatGPT Native (Unchanged)',
+      fontHint: 'Applies across the entire site (chat, sidebar, and settings); code and math stay intact.',
+      groupDefault: 'Built-in & ChatGPT',
       groupRtl: 'Recommended Persian / Arabic Fonts',
       groupSystem: 'All Installed System Fonts',
       sizeLabel: 'Conversation Font Size',
@@ -221,17 +227,23 @@
     }
 
     function renderFontSource() {
-      const isDefault = fonts.value === 'default';
-      const source = isDefault ? 'default' : 'system';
+      const val = fonts.value;
+      const source = val === 'default' ? 'default' : (val === 'native' ? 'native' : 'system');
       fonts.dataset.source = source;
       if (fontSourceChip) {
         fontSourceChip.dataset.source = source;
-        fontSourceChip.textContent = isDefault ? t('sourceDefault') : t('sourceSystem');
+        fontSourceChip.textContent = source === 'default'
+          ? t('sourceDefault')
+          : (source === 'native' ? t('sourceNative') : t('sourceSystem'));
       }
       if (fontPreview) {
-        fontPreview.style.fontFamily = isDefault
-          ? ''
-          : `${JSON.stringify(fonts.value)}, "Vazirmatn", system-ui, sans-serif`;
+        if (source === 'default') {
+          fontPreview.style.fontFamily = '"Vazirmatn", system-ui, sans-serif';
+        } else if (source === 'native') {
+          fontPreview.style.fontFamily = 'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        } else {
+          fontPreview.style.fontFamily = `${JSON.stringify(val)}, "Vazirmatn", system-ui, sans-serif`;
+        }
       }
     }
 
@@ -403,13 +415,13 @@
         const previous = state.fontChoice === 'b-nazanin'
           ? names.find((n) => /^(b ?nazanin)$/i.test(n))
           : state.fontChoice;
-        fonts.value = names.includes(previous) ? previous : 'default';
+        fonts.value = previous === 'native' || names.includes(previous) ? previous : 'default';
 
         if (fonts.value !== state.fontChoice) {
           await chrome.storage.local.set({ fontChoice: fonts.value });
         }
       } else {
-        fonts.value = 'default';
+        fonts.value = state.fontChoice === 'native' ? 'native' : 'default';
       }
 
       applyLanguage(currentLang);

@@ -622,11 +622,13 @@ html.dark .panel-icon {
   color: var(--text-muted);
 }
 
+.source-chip[data-source="default"],
 .source-chip[data-source="system"] {
   background: rgb(var(--p-50));
   color: rgb(var(--p-700));
 }
 
+html.dark .source-chip[data-source="default"],
 html.dark .source-chip[data-source="system"] {
   background: rgb(var(--p-500) / .16);
   color: rgb(var(--p-300));

@@ -8,9 +8,9 @@
 
   const EXTENSION_VERSION = (() => {
     try {
-      return chrome.runtime?.getManifest?.()?.version || '2.0.0';
+      return chrome.runtime?.getManifest?.()?.version || '2.0.1';
     } catch {
-      return '2.0.0';
+      return '2.0.1';
     }
   })();
 
@@ -143,9 +143,52 @@
     if (typeof value !== 'string') return 'default';
     const trimmed = value.trim();
     if (!trimmed || trimmed === 'default' || trimmed.length > 120) return 'default';
+    if (trimmed === 'native') return 'native';
     // Reject ASCII control characters and CSS syntax delimiters.
     if (/[\u0000-\u001F\u007F;{}\\]/.test(trimmed)) return 'default';
     return trimmed;
+  }
+
+  function buildFontStack(choice) {
+    if (choice === 'native') return '';
+    const baseStack = '"ChatGPT-RTL-Vazirmatn", "Vazirmatn", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    if (choice === 'default') return baseStack;
+    return `${JSON.stringify(choice)}, ${baseStack}`;
+  }
+
+  function buildBundledFontFaces() {
+    if (typeof chrome === 'undefined' || typeof chrome.runtime?.getURL !== 'function') return '';
+    try {
+      const med = chrome.runtime.getURL('assets/fonts/Vazirmatn-Medium.woff2');
+      const bold = chrome.runtime.getURL('assets/fonts/Vazirmatn-Bold.woff2');
+      const black = chrome.runtime.getURL('assets/fonts/Vazirmatn-Black.woff2');
+      if (!med || !bold || !black) return '';
+      return `
+        @font-face {
+          font-family: 'ChatGPT-RTL-Vazirmatn';
+          src: url(${JSON.stringify(med)}) format('woff2');
+          font-weight: 100 500;
+          font-style: normal;
+          font-display: swap;
+        }
+        @font-face {
+          font-family: 'ChatGPT-RTL-Vazirmatn';
+          src: url(${JSON.stringify(bold)}) format('woff2');
+          font-weight: 600 700;
+          font-style: normal;
+          font-display: swap;
+        }
+        @font-face {
+          font-family: 'ChatGPT-RTL-Vazirmatn';
+          src: url(${JSON.stringify(black)}) format('woff2');
+          font-weight: 800 900;
+          font-style: normal;
+          font-display: swap;
+        }
+      `;
+    } catch {
+      return '';
+    }
   }
 
   function normalizeSize(value) {
@@ -335,14 +378,21 @@
     if (!root) return;
     if (enabled) {
       if (root.getAttribute(ROOT_ATTR) !== 'true') root.setAttribute(ROOT_ATTR, 'true');
-      const fontMode = selectedFont === 'default' ? 'default' : 'custom';
+      const fontMode = selectedFont === 'native'
+        ? 'native'
+        : (selectedFont === 'default' ? 'vazirmatn' : 'custom');
       if (root.getAttribute(FONT_ATTR) !== fontMode) root.setAttribute(FONT_ATTR, fontMode);
-      if (selectedFont === 'default') {
+      const stack = buildFontStack(selectedFont);
+      if (!stack) {
         root.style.removeProperty('--chatgpt-rtl-selected-font');
+        root.style.removeProperty('--chatgpt-rtl-font-stack');
       } else {
-        const quoted = JSON.stringify(selectedFont);
-        if (root.style.getPropertyValue('--chatgpt-rtl-selected-font') !== quoted) {
-          root.style.setProperty('--chatgpt-rtl-selected-font', quoted);
+        if (root.style.getPropertyValue('--chatgpt-rtl-font-stack') !== stack) {
+          root.style.setProperty('--chatgpt-rtl-font-stack', stack);
+        }
+        const selectedVal = selectedFont === 'default' ? '"ChatGPT-RTL-Vazirmatn"' : JSON.stringify(selectedFont);
+        if (root.style.getPropertyValue('--chatgpt-rtl-selected-font') !== selectedVal) {
+          root.style.setProperty('--chatgpt-rtl-selected-font', selectedVal);
         }
       }
       const sizeStr = String(selectedSize);
@@ -360,6 +410,7 @@
       root.removeAttribute(FONT_ATTR);
       root.removeAttribute(SIZE_ATTR);
       root.style.removeProperty('--chatgpt-rtl-selected-font');
+      root.style.removeProperty('--chatgpt-rtl-font-stack');
       root.style.removeProperty('--chatgpt-rtl-font-size');
     }
   }
@@ -368,7 +419,40 @@
     if (document.getElementById(STYLE_ID)) return;
     const sheet = document.createElement('style');
     sheet.id = STYLE_ID;
+    const fontFaces = buildBundledFontFaces();
     sheet.textContent = `
+      ${fontFaces}
+      /* Site-wide font application (Vazirmatn by default, or user-selected system font):
+         overrides ChatGPT CSS font tokens and applies across chat, sidebar, settings dialogs,
+         menus, header, and composer while preserving monospace code blocks and math formulas. */
+      html[${ROOT_ATTR}="true"]:not([${FONT_ATTR}="native"]),
+      html[${ROOT_ATTR}="true"]:not([${FONT_ATTR}="native"]) body,
+      html[${ROOT_ATTR}="true"]:not([${FONT_ATTR}="native"]) :is(aside, nav, header, main, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [data-radix-portal]) {
+        --font-sans-default: var(--chatgpt-rtl-font-stack) !important;
+        --font-ui-family: var(--chatgpt-rtl-font-stack) !important;
+        --font-sans: var(--chatgpt-rtl-font-stack) !important;
+        --default-font-family: var(--chatgpt-rtl-font-stack) !important;
+        --font-content: var(--chatgpt-rtl-font-stack) !important;
+        --codex-content-font-family: var(--chatgpt-rtl-font-stack) !important;
+        --font-openai-sans: var(--chatgpt-rtl-font-stack) !important;
+        --composer-font-family: var(--chatgpt-rtl-font-stack) !important;
+        --rich-text-table-font-family: var(--chatgpt-rtl-font-stack) !important;
+        --diffs-header-font-family: var(--chatgpt-rtl-font-stack) !important;
+        --oai-wb-font-sans: var(--chatgpt-rtl-font-stack) !important;
+        font-family: var(--chatgpt-rtl-font-stack) !important;
+      }
+      html[${ROOT_ATTR}="true"]:not([${FONT_ATTR}="native"]) :where(
+        body, main, aside, nav, header, footer, section, article,
+        p, h1, h2, h3, h4, h5, h6, li, ul, ol, blockquote, dd, dt, figcaption, th, td,
+        a, button, input, textarea, select, option, label, summary,
+        [role="dialog"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
+        [role="option"], [role="listbox"], [role="tab"], [role="tabpanel"], [role="tooltip"],
+        .ProseMirror, .markdown, .prose, .markdown-prose-text,
+        .font-sans, .font-content, .font-openai-sans,
+        .Inq3WuTc, .NbxhOLVS, .RT35wFHW, .pAxv7i3a, .T1BOBZ05
+      ):not(pre):not(code):not(kbd):not(samp):not(.font-mono):not(.font-code):not(.inline-markdown):not([data-code-block-source]):not(.katex):not(.katex-display):not(.MathJax):not(math) {
+        font-family: var(--chatgpt-rtl-font-stack) !important;
+      }
       html[${ROOT_ATTR}="true"] [${DIR_ATTR}="rtl"] {
         direction: rtl !important;
         text-align: right !important;
@@ -398,13 +482,10 @@
         text-align: right !important;
         unicode-bidi: plaintext;
       }
-      html[${ROOT_ATTR}="true"][${FONT_ATTR}="custom"] main [${DIR_ATTR}="rtl"]:not(pre):not(code):not(.katex):not(.MathJax):not(math) {
-        font-family: var(--chatgpt-rtl-selected-font, inherit), system-ui, sans-serif !important;
-      }
       html[${ROOT_ATTR}="true"][${SIZE_ATTR}]:not([${SIZE_ATTR}="0"]) main [${DIR_ATTR}="rtl"]:is(p,li,blockquote,dd,dt,figcaption,th,td,.whitespace-pre-wrap,[data-testid="user-message"]) {
         font-size: var(--chatgpt-rtl-font-size) !important;
       }
-      /* Sidebar title alignment only; preserve native font, spacing, and icons. */
+      /* Sidebar title alignment only; preserve native spacing and icons. */
       html[${ROOT_ATTR}="true"] :is(nav, aside) a[href*="/c/"][${SIDEBAR_ATTR}="rtl"] {
         text-align: right !important;
         direction: rtl !important;
@@ -412,6 +493,9 @@
       html[${ROOT_ATTR}="true"] :is(nav, aside) a[href*="/c/"][${SIDEBAR_ATTR}="ltr"] {
         text-align: left !important;
         direction: ltr !important;
+      }
+      html[${ROOT_ATTR}="true"] :is(pre, code, kbd, samp, .font-mono, .font-code, .inline-markdown, [data-code-block-source]) {
+        font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace) !important;
       }
       html[${ROOT_ATTR}="true"] main pre,
       html[${ROOT_ATTR}="true"] main pre code {

@@ -60,7 +60,7 @@ def test_no_popup_and_recovery():
     assert attr('#english')=='ltr'
     assert attr('#code') is None
     status=page.evaluate('window.__getStatus()')
-    assert status['autoReconcileActive'] and status['version']=='2.0.0'
+    assert status['autoReconcileActive'] and status['version']=='2.0.1'
     assert status['messages']==0
     print('PASS initial rendering: On, no semantic wrappers, no popup')
 

@@ -19,7 +19,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1 id="app-title">ChatGPT RTL</h1>
-            <span class="version-pill" id="version-badge" dir="ltr">v2.0.0</span>
+            <span class="version-pill" id="version-badge" dir="ltr">v2.0.1</span>
           </div>
           <p class="brand-sub" data-i18n="subtitle">پشتیبانی هوشمند راست‌به‌چپ</p>
         </div>
@@ -88,16 +88,17 @@
         <!-- Font Choice -->
         <div class="control-group">
           <div class="label-row">
-            <label for="font-choice" class="rava-label" data-i18n="fontLabel">فونت متن‌های راست‌به‌چپ</label>
-            <span class="source-chip" id="font-source-chip" data-source="default" data-i18n="sourceDefault">پیش‌فرض ChatGPT</span>
+            <label for="font-choice" class="rava-label" data-i18n="fontLabel">فونت سراسر سایت</label>
+            <span class="source-chip" id="font-source-chip" data-source="default" data-i18n="sourceDefault">وزیرمتن (داخلی)</span>
           </div>
           <div class="select-wrap">
-            <select id="font-choice" class="rava-field" aria-label="Select font">
-              <optgroup id="default-font-group" label="ChatGPT">
-                <option value="default" data-i18n="fontDefaultOption">پیش‌فرض (ChatGPT)</option>
+            <select id="font-choice" class="rava-field" aria-label="Select site-wide font">
+              <optgroup id="default-font-group" label="پیش‌فرض افزونه و ChatGPT">
+                <option value="default" data-i18n="fontDefaultOption">وزیرمتن — Vazirmatn (پیش‌فرض)</option>
+                <option value="native" data-i18n="fontNativeOption">فونت اصلی ChatGPT (بدون تغییر)</option>
               </optgroup>
               <optgroup id="rtl-font-group" label="فونت‌های پیشنهادی فارسی / عربی" hidden></optgroup>
-              <optgroup id="system-font-group" label="فونت‌های نصب‌شده سیستم"></optgroup>
+              <optgroup id="system-font-group" label="همه فونت‌های نصب‌شده سیستم"></optgroup>
             </select>
             <svg class="select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6"/>
@@ -106,6 +107,7 @@
           <div class="font-preview" id="font-preview" dir="rtl" aria-hidden="true">
             نمونه متن فارسی در <span dir="ltr">ChatGPT</span> — ۱۲۳
           </div>
+          <p class="field-hint" data-i18n="fontHint">در سراسر سایت (چت، سایدبار و تنظیمات) اعمال می‌شود؛ کدها و فرمول‌ها بدون تغییر می‌مانند.</p>
         </div>
 
         <!-- Font Size -->
